@@ -1,3 +1,4 @@
+import { toBase64 } from './base64';
 import {
   type Commune,
   OFFLINE,
@@ -62,6 +63,8 @@ export class Server {
         const init = { body, headers: { 'content-type': 'application/pdf' } };
         return this.#authorized('POST', '/profile/cv', init);
       }
+      case 'cv-file':
+        return this.#authorized('GET', '/profile/cv/current/file', {});
       case 'communes':
         try {
           return { ok: true, data: await this.#communes(request.query) };
@@ -91,6 +94,9 @@ export class Server {
       credentials: 'omit',
       signal: AbortSignal.timeout(30_000),
     });
+    if (response.ok && response.headers.get('content-type') === 'application/pdf') {
+      return { ok: true, data: toBase64(new Uint8Array(await response.arrayBuffer())) };
+    }
     const text = await response.text();
     const data: unknown = text ? parse(text) : null;
     if (response.ok) return { ok: true, data };

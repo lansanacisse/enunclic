@@ -52,11 +52,14 @@ jobs:
         working-directory: extension
       - run: npm run check && npm test && npm run zip && npm run build && npm run lint:firefox
         working-directory: extension
+      - run: sudo apt-get update -q && sudo apt-get install -yq xvfb xdotool openbox imagemagick >/dev/null
       - name: Extension dans Chrome
+        # Chrome s'affiche sur un écran virtuel, pour ouvrir le panneau avec un vrai raccourci clavier.
         # Le Chrome grand public refuse --load-extension : on prend la version de test.
         run: |
           install() { npx --yes @puppeteer/browsers install "$1@stable" --path "$RUNNER_TEMP/navigateurs" | tail -n1 | cut -d' ' -f2-; }
-          CHROME_BINARY=$(install chrome) SE_CHROMEDRIVER=$(install chromedriver) npm run e2e
+          CHROME_BINARY=$(install chrome) SE_CHROMEDRIVER=$(install chromedriver) \
+            xvfb-run -a -s '-screen 0 1400x1100x24' sh -c 'openbox & sleep 1; npm run e2e'
         working-directory: extension
         env:
           BROWSER: chrome

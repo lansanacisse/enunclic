@@ -149,6 +149,8 @@ pub struct ApplicationSummary {
 pub struct ApplicationDetail {
     #[serde(flatten)]
     pub summary: ApplicationSummary,
+    /// Absente si l'offre a été retirée.
+    pub offer_id: Option<Uuid>,
     pub approved_version_id: Option<Uuid>,
     /// De la plus récente à la plus ancienne.
     pub versions: Vec<Version>,
@@ -1283,13 +1285,14 @@ async fn complete(
     user: Uuid,
     summary: ApplicationSummary,
 ) -> Result<ApplicationDetail> {
-    let approved_version_id = sqlx::query_scalar!(
-        "SELECT approved_version_id FROM applications WHERE id = $1",
+    let links = sqlx::query!(
+        "SELECT offer_id, approved_version_id FROM applications WHERE id = $1",
         summary.id
     )
     .fetch_optional(pool)
-    .await?
-    .flatten();
+    .await?;
+    let (offer_id, approved_version_id) =
+        links.map_or((None, None), |row| (row.offer_id, row.approved_version_id));
     let versions = sqlx::query!(
         "SELECT id, version, origin, letter_enc, answers_enc, created_at FROM application_versions
          WHERE application_id = $1 ORDER BY version DESC",
@@ -1320,6 +1323,7 @@ async fn complete(
     .await?;
     Ok(ApplicationDetail {
         summary,
+        offer_id,
         approved_version_id,
         versions,
         history,

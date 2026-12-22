@@ -1,6 +1,7 @@
 import type { Request } from '../lib/protocol';
 import { Server } from '../lib/server';
 import { Session, type Store } from '../lib/session';
+import { TARGET } from '../lib/tab';
 
 const store = (area: 'local' | 'session'): Store => ({
   get: async (key) => (await browser.storage[area].get(key))[key],
@@ -21,12 +22,17 @@ export default defineBackground(() => {
     return true;
   });
 
-  if (import.meta.env.CHROME) {
-    void browser.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
-    return;
-  }
-  browser.action.onClicked.addListener(() => {
-    const sidebar = (browser as unknown as { sidebarAction?: { toggle(): Promise<void> } }).sidebarAction;
-    void sidebar?.toggle();
+  // Ouvrir le panneau soi-même, plutôt que de le confier à Chrome, donne aussi accès à l'onglet.
+  if (import.meta.env.CHROME) void browser.sidePanel.setPanelBehavior({ openPanelOnActionClick: false });
+  browser.action.onClicked.addListener((tab) => {
+    // D'abord le panneau : le navigateur n'accepte de l'ouvrir que pendant le clic.
+    if (import.meta.env.CHROME) {
+      void browser.sidePanel.open({ windowId: tab.windowId });
+    } else {
+      void (browser as unknown as { sidebarAction: { open(): Promise<void> } }).sidebarAction.open();
+    }
+    if (tab.id !== undefined) {
+      void browser.storage.session.set({ [TARGET]: { id: tab.id, at: Date.now() } });
+    }
   });
 });

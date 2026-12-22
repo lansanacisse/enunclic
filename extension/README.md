@@ -13,12 +13,24 @@ npm run build
 ```
 
 **Chrome** : ouvrir `chrome://extensions`, activer « Mode développeur », cliquer sur « Charger l'extension
-non empaquetée » et choisir le dossier `.output/chrome-mv3`. Cliquer ensuite sur l'icône Enunclic.
+non empaquetée » et choisir le dossier `.output/chrome-mv3`. Épingler ensuite l'icône Enunclic avec le
+bouton en forme de puzzle.
 
 **Firefox 140 ou plus récent** : ouvrir `about:debugging#/runtime/this-firefox`, cliquer sur « Charger un module
 complémentaire temporaire » et choisir `.output/firefox-mv3/manifest.json`. Firefox le retire à sa fermeture.
 
 Installer à partir d'un dossier est gratuit dans les deux navigateurs.
+
+## Le parcours
+
+1. Ouvrir une offre et cliquer sur l'icône Enunclic, ou taper Alt+Maj+E. L'agent lit l'annonce.
+2. Il rédige la lettre à partir du CV déjà importé.
+3. Ouvrir le formulaire et cliquer de nouveau sur l'icône. Il repère les cases et pose les questions qui restent.
+4. « Remplir la page » écrit les réponses et joint le CV. L'utilisateur relit et clique lui-même sur l'envoi.
+
+On peut lui écrire à tout moment, par exemple « raccourcis la lettre ».
+
+`e2e/site.mjs` contient un site d'emploi inventé, avec les pièges courants des formulaires.
 
 ## Commandes
 
@@ -36,12 +48,21 @@ Installer à partir d'un dossier est gratuit dans les deux navigateurs.
 
 - L'arrière-plan est seul à parler au réseau. Les pages ne voient jamais les jetons.
 - Seule la session est conservée : jeton d'accès en mémoire, jeton de rafraîchissement sur disque.
-- Aucun accès aux sites web. Il sera demandé site par site avec les adaptateurs.
+- L'extension ne voit un onglet qu'après un clic sur son icône (`activeTab`). Elle n'a accès à aucun site d'avance.
+- Le code placé dans la page (`lib/page.ts`) ne clique jamais sur un bouton et n'envoie jamais un formulaire.
+- Une case déjà remplie n'est pas modifiée. Une case cachée est ignorée, c'est souvent un piège à robots.
+- Les questions sur la santé, l'âge, la nationalité ou la famille restent dans le panneau. Elles sont
+  reconnues à leurs mots (`crates/domain/src/question.rs`), liste à compléter à l'usage.
+- Apec, Welcome to the Jungle, HelloWork, LinkedIn et Indeed ne sont ni lus ni remplis sans leur accord
+  (`lib/sites.ts` et `crates/infra/src/offer_url.rs`). L'annonce s'y colle à la main.
 - La recherche de communes interroge `geo.api.gouv.fr`, avec le seul texte saisi.
 
 ## Pas encore fait
 
-- Lecture et remplissage des sites d'emploi (étape 5). La lettre se copie à la main.
-- Téléchargement du CV depuis le panneau.
+- **Sélection quotidienne et alertes e-mail** : écrites, masquées en attendant les autorisations.
+  `DAILY_SELECTION` dans `lib/features.ts` les réaffiche.
+- Formulaires placés dans un cadre d'un autre site : il faut les ouvrir dans leur propre onglet.
+- Listes déroulantes fabriquées par le site, cases à cocher multiples, lettre à joindre en fichier : à faire à la main.
+- Essais sur de vrais sites d'entreprises.
 - Publication sur les boutiques, politique de confidentialité et textes d'accord relus par un juriste.
 - Les données déclarées à Firefox sont à revoir avant publication.

@@ -106,6 +106,7 @@ const LABELS: Record<string, string> = {
   wttj: 'Welcome to the Jungle',
   hellowork: 'Hellowork',
   email: 'Alerte e-mail',
+  page: 'le site de l’offre',
   contract: 'contrat',
   remote: 'télétravail',
   location: 'lieu',

@@ -1996,6 +1996,14 @@
                   "$ref": "#/components/schemas/Event"
                 }
               },
+              "offer_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid",
+                "description": "Absente si l'offre a été retirée."
+              },
               "versions": {
                 "type": "array",
                 "items": {

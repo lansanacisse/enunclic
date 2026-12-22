@@ -87,6 +87,26 @@ export interface paths {
         patch: operations["change_status"];
         trace?: never;
     };
+    "/v1/applications/{id}/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enregistre des réponses de l'utilisateur, sans toucher à la lettre.
+         *     Une réponse trop personnelle, par exemple sur un handicap, n'est jamais enregistrée.
+         */
+        post: operations["answer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/applications/{id}/approve": {
         parameters: {
             query?: never;
@@ -130,6 +150,40 @@ export interface paths {
         get?: never;
         put: operations["follow_up"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/applications/{id}/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ajoute les questions du formulaire affiché. La lettre est gardée, les réponses sont préparées. */
+        post: operations["add_questions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/applications/{id}/revise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Fait réécrire la lettre selon une consigne. Elle reste limitée aux faits du profil. */
+        post: operations["revise"];
         delete?: never;
         options?: never;
         head?: never;
@@ -373,6 +427,39 @@ export interface paths {
         patch: operations["patch_profile"];
         trace?: never;
     };
+    "/v1/profile/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list"];
+        put?: never;
+        /** Retient une réponse, à la place de l'ancienne. Refusé pour une question trop personnelle. */
+        post: operations["save"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profile/answers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/profile/cv": {
         parameters: {
             query?: never;
@@ -496,12 +583,21 @@ export interface components {
         Answer: {
             /** @description Absente si le profil ne permet pas de répondre. */
             answer?: string | null;
+            /** @description Choix proposés par le formulaire, vide pour une réponse libre. */
+            options?: string[];
+            /** @description Question trop personnelle : la réponse n'est jamais enregistrée ici. */
+            private?: boolean;
             question: string;
         };
         ApplicationDetail: components["schemas"]["ApplicationSummary"] & {
             /** Format: uuid */
             approved_version_id?: string | null;
             history: components["schemas"]["Event"][];
+            /**
+             * Format: uuid
+             * @description Absente si l'offre a été retirée.
+             */
+            offer_id?: string | null;
             /** @description De la plus récente à la plus ancienne. */
             versions: components["schemas"]["Version"][];
         };
@@ -542,6 +638,8 @@ export interface components {
             contract_type?: components["schemas"]["ContractType"] | null;
             description: string;
             location?: string | null;
+            /** @description Vrai si l'utilisateur a copié et collé l'annonce lui-même. Accepté pour tous les sites. */
+            pasted?: boolean;
             remote_mode?: components["schemas"]["RemoteMode"] | null;
             /** @description Tel qu'affiché, par exemple « 45 - 55 k€ brut annuel ». */
             salary?: string | null;
@@ -730,6 +828,14 @@ export interface components {
             due_on?: string | null;
             note?: string | null;
         };
+        GivenAnswer: {
+            /** @description `null` efface la réponse. */
+            answer?: string | null;
+            question: string;
+        };
+        GivenAnswers: {
+            answers: components["schemas"]["GivenAnswer"][];
+        };
         Identity: {
             /** @default null */
             city: string | null;
@@ -784,6 +890,10 @@ export interface components {
             /** @description Code reçu de Gmail pour activer un transfert automatique. */
             forwarding_code?: string | null;
         };
+        Instruction: {
+            /** @description Par exemple « Plus courte » ou « Insiste sur le management ». */
+            instruction: string;
+        };
         /** @enum {string} */
         LanguageLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2" | "natif";
         Location: {
@@ -806,7 +916,14 @@ export interface components {
             /** Format: uuid */
             offer_id: string;
             /** @description Questions libres lues dans le formulaire. */
-            questions?: string[];
+            questions?: components["schemas"]["Question"][];
+        };
+        NewQuestions: {
+            questions: components["schemas"]["Question"][];
+        };
+        NewSavedAnswer: {
+            answer: string;
+            question: string;
         };
         /** @description Copie de l'offre, gardée même si elle est retirée. */
         OfferSnapshot: {
@@ -871,6 +988,12 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        Question: {
+            /** @description Intitulé affiché dans le formulaire. */
+            label: string;
+            /** @description Choix proposés. Vide pour une réponse libre. */
+            options?: string[];
+        };
         Reason: {
             kind: components["schemas"]["ReasonKind"];
             text: string;
@@ -887,6 +1010,12 @@ export interface components {
             email: string;
             /** Format: password */
             new_password: string;
+        };
+        SavedAnswer: {
+            answer: string;
+            /** Format: uuid */
+            id: string;
+            question: string;
         };
         SelectionItem: {
             /** @description `pending`, `kept` ou `rejected`. */
@@ -1192,6 +1321,55 @@ export interface operations {
             };
         };
     };
+    answer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GivenAnswers"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationDetail"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     approve: {
         parameters: {
             query?: never;
@@ -1294,6 +1472,104 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_questions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewQuestions"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationDetail"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    revise: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Instruction"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationDetail"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1863,6 +2139,89 @@ export interface operations {
                 };
             };
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedAnswer"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewSavedAnswer"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

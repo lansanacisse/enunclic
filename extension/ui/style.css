@@ -131,10 +131,36 @@ section.facts { margin-top: 20px; padding-top: 0; border: 0; }
 .due { font-size: 0.9rem; color: var(--soft); }
 .letter { margin: 12px 0; padding: 18px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); white-space: pre-wrap; line-height: 1.65; }
 mark { background: var(--dawn); color: inherit; border-bottom: 2px solid var(--dawn-line); }
-.answers { display: grid; gap: 12px; margin-bottom: 16px; }
+.answers { display: grid; gap: 12px; margin: 12px 0 16px; }
 .answers dt { font-weight: 600; }
 .confirm, .switch { display: flex; align-items: flex-start; gap: 10px; margin: 12px 0; }
 .confirm input, .switch input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--main); }
 .switch strong { display: block; }
 .address code { font-size: 0.95rem; user-select: all; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.agent { display: flex; flex-direction: column; gap: 14px; }
+.agent > *, .says p:last-child { margin-bottom: 0; }
+.says { position: relative; padding-left: 26px; }
+.says::before { content: ''; position: absolute; left: 4px; top: 0.5em; width: 9px; height: 9px; border-radius: 50%; background: var(--main); }
+.says.done::before { content: '✓'; top: 0; left: 2px; width: auto; height: auto; background: none; color: var(--good); font-weight: 700; }
+.says.busy::before { background: var(--dawn-line); animation: pulse 1.2s ease-in-out infinite; }
+.says .link { min-height: 0; padding: 0; }
+@keyframes pulse { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .says.busy::before { animation: none; } }
+.you { width: fit-content; max-width: 85%; margin: 8px 0 0 auto; padding: 8px 12px; border-radius: 12px 12px 2px 12px; background: var(--dawn); white-space: pre-wrap; }
+.ask { display: grid; gap: 10px; }
+.ask form, .answers form { gap: 8px; }
+.ask input:not([type='checkbox']), select, .composer input { width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid var(--soft); border-radius: 8px; background: var(--card); font: inherit; color: inherit; }
+.under { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 16px; font-size: 0.9rem; }
+.left { font-weight: 400; }
+.card { padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+.card .letter { margin: 10px 0 4px; }
+.card dl { margin-top: 10px; }
+.wide { width: 100%; }
+.todo { display: grid; gap: 6px; margin: 0 0 10px; }
+.todo li { padding-left: 10px; border-left: 2px solid var(--dawn-line); }
+.todo .link { margin-left: 8px; }
+.composer { position: sticky; bottom: 0; display: flex; gap: 8px; margin: 0 -16px; padding: 10px 16px; border-top: 1px solid var(--line); background: var(--paper); }
+.composer input { flex: 1; min-width: 0; }
+.composer button { flex: none; }

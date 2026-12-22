@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE applications SET error_code = $2, updated_at = now(), instruction_enc = NULL,\n           status = CASE WHEN EXISTS (SELECT 1 FROM application_versions v\n             WHERE v.application_id = applications.id) THEN 'to_review' ELSE 'failed' END\n         WHERE id = $1 AND status = 'preparing' RETURNING status",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "applications",
+            "name": "status"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "9ebc32058e4e8a15a222e3c254b6e44b83c8577a532f50e9c7c67e2406cdcbfa"
+}

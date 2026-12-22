@@ -1,6 +1,7 @@
 //! Requêtes SQL. Chaque fonction qui touche un compte reçoit son identifiant.
 
 pub mod account;
+pub mod answers;
 pub mod consents;
 pub mod criteria;
 pub mod facts;

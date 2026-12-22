@@ -9,5 +9,6 @@ pub mod matching;
 pub mod offer;
 pub mod privacy;
 pub mod profile;
+pub mod question;
 pub mod session;
 pub mod text;

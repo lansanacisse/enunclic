@@ -5,6 +5,8 @@
 use enunclic_domain::offer::OfferSource;
 use reqwest::Url;
 
+use crate::crypto::sha256;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OfferUrl {
     pub site: OfferSource,
@@ -54,6 +56,72 @@ pub fn parse(raw: &str) -> Option<OfferUrl> {
     })
 }
 
+/// Sites dont les conditions interdisent les outils automatisés ou la copie des annonces.
+/// L'extension tient la même liste, dans `lib/sites.ts`.
+const CLOSED: [&str; 6] = [
+    "apec.fr",
+    "welcometothejungle.com",
+    "hellowork.com",
+    "linkedin.com",
+    "indeed.com",
+    "indeed.fr",
+];
+
+#[must_use]
+pub fn is_closed(raw: &str) -> bool {
+    Url::parse(raw.trim())
+        .ok()
+        .and_then(|url| url.host_str().map(str::to_owned))
+        .is_some_and(|host| {
+            CLOSED
+                .iter()
+                .any(|site| host == *site || host.ends_with(&format!(".{site}")))
+        })
+}
+
+/// Paramètres qui suivent le visiteur, sans rapport avec l'offre.
+fn is_tracking(name: &str) -> bool {
+    name.starts_with("utm_")
+        || matches!(
+            name,
+            "gclid"
+                | "fbclid"
+                | "msclkid"
+                | "mc_cid"
+                | "mc_eid"
+                | "gh_src"
+                | "source"
+                | "src"
+                | "ref"
+        )
+}
+
+/// Adresse d'une page quelconque. Deux visites de la même page donnent le même identifiant.
+#[must_use]
+pub fn any(raw: &str) -> Option<OfferUrl> {
+    let mut url = Url::parse(raw.trim()).ok()?;
+    if url.scheme() != "https" || !url.username().is_empty() || url.password().is_some() {
+        return None;
+    }
+    url.host_str()?;
+    url.set_fragment(None);
+    let kept: Vec<(String, String)> = url
+        .query_pairs()
+        .filter(|(name, _)| !is_tracking(name))
+        .map(|(name, value)| (name.into_owned(), value.into_owned()))
+        .collect();
+    url.set_query(None);
+    if !kept.is_empty() {
+        url.query_pairs_mut().extend_pairs(kept);
+    }
+    let digest = sha256(&[url.as_str().as_bytes()]);
+    Some(OfferUrl {
+        site: OfferSource::Page,
+        id: digest.iter().map(|byte| format!("{byte:02x}")).collect(),
+        url: url.into(),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -86,6 +154,35 @@ mod tests {
             assert_eq!((parsed.site, parsed.id.as_str()), (site, id));
             assert!(!parsed.url.contains(['?', '#']));
         }
+    }
+
+    #[test]
+    fn any_page_keeps_what_identifies_its_offer() {
+        let one = any("https://emploi.exemple.fr/poste?id=12&utm_source=x#haut").unwrap();
+        assert_eq!(one.url, "https://emploi.exemple.fr/poste?id=12");
+        assert_eq!(one, any("https://emploi.exemple.fr/poste?id=12").unwrap());
+        assert_ne!(
+            one.id,
+            any("https://emploi.exemple.fr/poste?id=13").unwrap().id
+        );
+        for raw in [
+            "http://emploi.exemple.fr/1",
+            "https://moi:secret@exemple.fr/1",
+            "javascript:1",
+        ] {
+            assert_eq!(any(raw), None, "{raw}");
+        }
+    }
+
+    #[test]
+    fn closed_sites_are_recognized_with_their_subdomains() {
+        for raw in [
+            "https://www.apec.fr/x",
+            "https://fr.indeed.com/viewjob?jk=1",
+        ] {
+            assert!(is_closed(raw), "{raw}");
+        }
+        assert!(!is_closed("https://emploi.pasapec.fr/x"));
     }
 
     #[test]

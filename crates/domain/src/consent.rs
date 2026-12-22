@@ -8,7 +8,7 @@ use utoipa::ToSchema;
 pub enum ConsentPurpose {
     /// Envoi du profil, sans les coordonnées, à un modèle de langage.
     AiProcessing,
-    /// Enregistrement d'une offre affichée, sur clic.
+    /// Enregistrement d'une offre lue ou collée, sur clic.
     OfferCapture,
     /// Lecture des alertes transférées par l'utilisateur.
     EmailAlerts,
@@ -29,7 +29,7 @@ impl ConsentPurpose {
     /// À changer dès que le texte présenté change : l'accord devra être redemandé.
     #[must_use]
     pub fn current_text_version(self) -> &'static str {
-        "2026-12-22"
+        "2026-12-22b"
     }
 }
 

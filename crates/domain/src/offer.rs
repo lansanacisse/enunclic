@@ -16,6 +16,8 @@ pub enum OfferSource {
     Wttj,
     Hellowork,
     Email,
+    /// Page quelconque, par exemple le site de l'entreprise.
+    Page,
 }
 
 impl OfferSource {
@@ -27,6 +29,7 @@ impl OfferSource {
             Self::Wttj => "wttj",
             Self::Hellowork => "hellowork",
             Self::Email => "email",
+            Self::Page => "page",
         }
     }
 }

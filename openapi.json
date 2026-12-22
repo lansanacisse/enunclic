@@ -324,6 +324,79 @@
         ]
       }
     },
+    "/v1/applications/{id}/answers": {
+      "post": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "Enregistre des réponses de l'utilisateur, sans toucher à la lettre.\nUne réponse trop personnelle, par exemple sur un handicap, n'est jamais enregistrée.",
+        "operationId": "answer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GivenAnswers"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/applications/{id}/approve": {
       "post": {
         "tags": [
@@ -479,6 +552,152 @@
             }
           },
           "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/applications/{id}/questions": {
+      "post": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "Ajoute les questions du formulaire affiché. La lettre est gardée, les réponses sont préparées.",
+        "operationId": "add_questions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewQuestions"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/applications/{id}/revise": {
+      "post": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "Fait réécrire la lettre selon une consigne. Elle reste limitée aux faits du profil.",
+        "operationId": "revise",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Instruction"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
             "content": {
               "application/json": {
                 "schema": {
@@ -1211,6 +1430,112 @@
         ]
       }
     },
+    "/v1/profile/answers": {
+      "get": {
+        "tags": [
+          "profile"
+        ],
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SavedAnswer"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "profile"
+        ],
+        "summary": "Retient une réponse, à la place de l'ancienne. Refusé pour une question trop personnelle.",
+        "operationId": "save",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewSavedAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/profile/answers/{id}": {
+      "delete": {
+        "tags": [
+          "profile"
+        ],
+        "operationId": "remove",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/profile/cv": {
       "post": {
         "tags": [
@@ -1630,6 +1955,17 @@
             ],
             "description": "Absente si le profil ne permet pas de répondre."
           },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Choix proposés par le formulaire, vide pour une réponse libre."
+          },
+          "private": {
+            "type": "boolean",
+            "description": "Question trop personnelle : la réponse n'est jamais enregistrée ici."
+          },
           "question": {
             "type": "string"
           }
@@ -1808,6 +2144,10 @@
               "string",
               "null"
             ]
+          },
+          "pasted": {
+            "type": "boolean",
+            "description": "Vrai si l'utilisateur a copié et collé l'annonce lui-même. Accepté pour tous les sites."
           },
           "remote_mode": {
             "oneOf": [
@@ -2494,6 +2834,40 @@
         },
         "additionalProperties": false
       },
+      "GivenAnswer": {
+        "type": "object",
+        "required": [
+          "question"
+        ],
+        "properties": {
+          "answer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`null` efface la réponse."
+          },
+          "question": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "GivenAnswers": {
+        "type": "object",
+        "required": [
+          "answers"
+        ],
+        "properties": {
+          "answers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GivenAnswer"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "Identity": {
         "type": "object",
         "properties": {
@@ -2664,6 +3038,19 @@
           }
         }
       },
+      "Instruction": {
+        "type": "object",
+        "required": [
+          "instruction"
+        ],
+        "properties": {
+          "instruction": {
+            "type": "string",
+            "description": "Par exemple « Plus courte » ou « Insiste sur le management »."
+          }
+        },
+        "additionalProperties": false
+      },
       "LanguageLevel": {
         "type": "string",
         "enum": [
@@ -2730,9 +3117,40 @@
           "questions": {
             "type": "array",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/Question"
             },
             "description": "Questions libres lues dans le formulaire."
+          }
+        },
+        "additionalProperties": false
+      },
+      "NewQuestions": {
+        "type": "object",
+        "required": [
+          "questions"
+        ],
+        "properties": {
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Question"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "NewSavedAnswer": {
+        "type": "object",
+        "required": [
+          "question",
+          "answer"
+        ],
+        "properties": {
+          "answer": {
+            "type": "string"
+          },
+          "question": {
+            "type": "string"
           }
         },
         "additionalProperties": false
@@ -2929,6 +3347,26 @@
           }
         }
       },
+      "Question": {
+        "type": "object",
+        "required": [
+          "label"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "Intitulé affiché dans le formulaire."
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Choix proposés. Vide pour une réponse libre."
+          }
+        },
+        "additionalProperties": false
+      },
       "Reason": {
         "type": "object",
         "required": [
@@ -2991,6 +3429,26 @@
           }
         },
         "additionalProperties": false
+      },
+      "SavedAnswer": {
+        "type": "object",
+        "required": [
+          "id",
+          "question",
+          "answer"
+        ],
+        "properties": {
+          "answer": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "question": {
+            "type": "string"
+          }
+        }
       },
       "SelectionItem": {
         "type": "object",

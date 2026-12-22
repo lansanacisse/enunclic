@@ -54,7 +54,7 @@ struct Score {
 pub async fn schedule(pool: &PgPool, from_hour: u8) -> Result<usize> {
     let users = sqlx::query_scalar!(
         r#"SELECT u.id FROM users u JOIN search_criteria c ON c.user_id = u.id
-           WHERE u.email_verified_at IS NOT NULL AND NOT c.paused
+           WHERE u.email_verified_at IS NOT NULL AND NOT c.paused AND cardinality(c.job_titles) > 0
              AND u.last_seen_at > now() - interval '60 days'
              AND extract(hour FROM now() AT TIME ZONE 'Europe/Paris') >= $1::int
              AND NOT EXISTS (SELECT 1 FROM daily_selections s WHERE s.user_id = u.id

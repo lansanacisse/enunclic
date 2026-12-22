@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE applications SET approved_version_id = NULL, status = 'preparing', error_code = NULL\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3c27d59c6ff0f0c506962a8ff327122d90de60556be588b9a92bcdbc383f31b6"
+}

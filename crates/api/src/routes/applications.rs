@@ -3,7 +3,12 @@ use axum::{
     extract::{Path, State, rejection::PathRejection},
     http::StatusCode,
 };
-use enunclic_domain::{application::ApplicationStatus, consent::ConsentPurpose, profile::Identity};
+use enunclic_domain::{
+    application::ApplicationStatus,
+    consent::ConsentPurpose,
+    profile::Identity,
+    question::{MAX_QUESTIONS, Question},
+};
 use enunclic_infra::{
     applications::{self, Answer, ApplicationDetail, ApplicationSummary, Refusal},
     cv, store,
@@ -42,6 +47,11 @@ fn refused(refusal: Refusal) -> ApiError {
         Refusal::AnswersMismatch => {
             ApiError::field("answers", "une réponse est attendue pour chaque question")
         }
+        Refusal::TooManyQuestions => ApiError::field("questions", "40 questions au plus"),
+        Refusal::UnknownChoice => ApiError::field(
+            "answers",
+            "choisissez une des réponses proposées par le formulaire",
+        ),
     }
 }
 
@@ -52,8 +62,8 @@ pub struct NewApplication {
     offer_id: Uuid,
     /// Questions libres lues dans le formulaire.
     #[serde(default)]
-    #[garde(length(max = 10), inner(length(chars, min = 2, max = 500)))]
-    questions: Vec<String>,
+    #[garde(length(max = MAX_QUESTIONS), dive)]
+    questions: Vec<Question>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -156,7 +166,7 @@ pub struct EditedVersion {
     letter: String,
     /// Une réponse par question, dans l'ordre.
     #[serde(default)]
-    #[garde(length(max = 10), inner(inner(length(chars, max = 5_000))))]
+    #[garde(length(max = MAX_QUESTIONS), inner(inner(length(chars, max = 5_000))))]
     answers: Vec<Option<String>>,
 }
 
@@ -183,6 +193,104 @@ pub async fn add_version(
     .await?
     .map_err(refused)?;
     Ok((StatusCode::CREATED, detail(&app, &user, id).await?))
+}
+
+#[derive(Deserialize, Validate, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NewQuestions {
+    #[garde(length(min = 1, max = MAX_QUESTIONS), dive)]
+    questions: Vec<Question>,
+}
+
+/// Ajoute les questions du formulaire affiché. La lettre est gardée, les réponses sont préparées.
+#[utoipa::path(post, path = "/applications/{id}/questions", tag = "applications",
+    security(("bearer" = [])), params(("id" = Uuid, Path)), request_body = NewQuestions,
+    responses((status = 200, body = ApplicationDetail), (status = 404, body = Problem),
+        (status = 409, body = Problem), (status = 422, body = Problem)))]
+pub async fn add_questions(
+    State(app): State<AppState>,
+    user: User,
+    path: Id,
+    Valid(input): Valid<NewQuestions>,
+) -> Result<Json<ApplicationDetail>, ApiError> {
+    let id = id(path)?;
+    if !store::consents::has(&app.pool, user.id, ConsentPurpose::AiProcessing).await? {
+        return Err(ApiError::consent_required());
+    }
+    applications::add_questions(&app.pool, &user.key, user.id, id, input.questions)
+        .await?
+        .map_err(refused)?;
+    detail(&app, &user, id).await
+}
+
+#[derive(Deserialize, Validate, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GivenAnswer {
+    #[garde(length(chars, min = 2, max = 500))]
+    question: String,
+    /// `null` efface la réponse.
+    #[garde(length(chars, max = 5_000))]
+    answer: Option<String>,
+}
+
+#[derive(Deserialize, Validate, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GivenAnswers {
+    #[garde(length(min = 1, max = MAX_QUESTIONS), dive)]
+    answers: Vec<GivenAnswer>,
+}
+
+/// Enregistre des réponses de l'utilisateur, sans toucher à la lettre.
+/// Une réponse trop personnelle, par exemple sur un handicap, n'est jamais enregistrée.
+#[utoipa::path(post, path = "/applications/{id}/answers", tag = "applications",
+    security(("bearer" = [])), params(("id" = Uuid, Path)), request_body = GivenAnswers,
+    responses((status = 200, body = ApplicationDetail), (status = 404, body = Problem),
+        (status = 409, body = Problem), (status = 422, body = Problem)))]
+pub async fn answer(
+    State(app): State<AppState>,
+    user: User,
+    path: Id,
+    Valid(input): Valid<GivenAnswers>,
+) -> Result<Json<ApplicationDetail>, ApiError> {
+    let id = id(path)?;
+    let given: Vec<_> = input
+        .answers
+        .into_iter()
+        .map(|item| (item.question, item.answer))
+        .collect();
+    applications::answer(&app.pool, &user.key, user.id, id, &given)
+        .await?
+        .map_err(refused)?;
+    detail(&app, &user, id).await
+}
+
+#[derive(Deserialize, Validate, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Instruction {
+    /// Par exemple « Plus courte » ou « Insiste sur le management ».
+    #[garde(length(chars, min = 2, max = 500))]
+    instruction: String,
+}
+
+/// Fait réécrire la lettre selon une consigne. Elle reste limitée aux faits du profil.
+#[utoipa::path(post, path = "/applications/{id}/revise", tag = "applications",
+    security(("bearer" = [])), params(("id" = Uuid, Path)), request_body = Instruction,
+    responses((status = 200, body = ApplicationDetail), (status = 404, body = Problem),
+        (status = 409, body = Problem), (status = 422, body = Problem)))]
+pub async fn revise(
+    State(app): State<AppState>,
+    user: User,
+    path: Id,
+    Valid(input): Valid<Instruction>,
+) -> Result<Json<ApplicationDetail>, ApiError> {
+    let id = id(path)?;
+    if !store::consents::has(&app.pool, user.id, ConsentPurpose::AiProcessing).await? {
+        return Err(ApiError::consent_required());
+    }
+    applications::revise(&app.pool, &user.key, user.id, id, &input.instruction)
+        .await?
+        .map_err(refused)?;
+    detail(&app, &user, id).await
 }
 
 #[derive(Deserialize, ToSchema)]

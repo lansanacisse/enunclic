@@ -38,6 +38,10 @@ pub struct CapturedOffer {
     salary: Option<String>,
     #[garde(length(chars, min = 1, max = 20_000))]
     description: String,
+    /// Vrai si l'utilisateur a copié et collé l'annonce lui-même. Accepté pour tous les sites.
+    #[serde(default)]
+    #[garde(skip)]
+    pasted: bool,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -60,12 +64,19 @@ pub async fn capture(
         return Err(ApiError::consent_required());
     }
     let link = offer_url::parse(&input.url)
+        // Une offre privée ne se mélange pas aux offres importées de France Travail.
         .filter(|link| link.site != OfferSource::FranceTravail)
+        .or_else(|| offer_url::any(&input.url))
         .ok_or_else(|| ApiError::field("url", "adresse d'offre non reconnue"))?;
-    if !app.capture_sites.contains(&link.site) {
+    let allowed = if link.site == OfferSource::Page {
+        !offer_url::is_closed(&link.url)
+    } else {
+        app.capture_sites.contains(&link.site)
+    };
+    if !input.pasted && !allowed {
         return Err(ApiError::Forbidden(
             "site_not_allowed",
-            "Ce site n'est pas pris en charge",
+            "Les conditions de ce site ne permettent pas à Enunclic de lire ses pages, collez l'annonce",
         ));
     }
     let offer = Offer {

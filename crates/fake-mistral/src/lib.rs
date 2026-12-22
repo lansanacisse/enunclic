@@ -22,6 +22,7 @@ async fn complete(Json(request): Json<Value>) -> Response {
         Some("parse_cv") => cv(),
         Some("score_offer") => score(&input),
         Some("write_application") => letter(&input),
+        Some("answer_questions") => json!({ "answers": answers(&input) }),
         _ => return StatusCode::UNPROCESSABLE_ENTITY.into_response(),
     };
     Json(json!({
@@ -77,9 +78,11 @@ fn score(input: &Value) -> Value {
 fn letter(input: &Value) -> Value {
     let empty = Vec::new();
     let questions = input["questions"].as_array().unwrap_or(&empty);
-    let stubborn = questions
-        .iter()
-        .any(|q| q.as_str().is_some_and(|q| q.contains("incorrigible")));
+    let stubborn = questions.iter().any(|q| {
+        q["question"]
+            .as_str()
+            .is_some_and(|q| q.contains("incorrigible"))
+    });
     let first = input["corrections"].as_array().is_none_or(Vec::is_empty);
     let company = input["offer"]["company"]
         .as_str()
@@ -94,12 +97,35 @@ fn letter(input: &Value) -> Value {
         );
     }
     paragraphs.push(json!({ "text": "Je serais heureuse d'échanger avec vous. Je vous prie d'agréer, Madame, Monsieur, mes salutations distinguées.", "fact_ids": [] }));
-    let answers: Vec<Value> = questions
+    if let Some(instruction) = input["instruction"].as_str() {
+        // Suit la consigne à la lettre, pour vérifier qu'une invention demandée est signalée aussi.
+        paragraphs.insert(
+            1,
+            json!({ "text": format!("Nouvelle version. {instruction}"), "fact_ids": [] }),
+        );
+    }
+    json!({ "paragraphs": paragraphs, "answers": answers(input) })
+}
+
+/// Ne sait rien des outils. Pour une question « hors liste », invente un choix que le formulaire n'a pas.
+fn answers(input: &Value) -> Vec<Value> {
+    let empty = Vec::new();
+    input["questions"]
+        .as_array()
+        .unwrap_or(&empty)
         .iter()
-        .map(|question| {
-            let known = !question.as_str().is_some_and(|q| q.contains("préavis"));
-            json!({ "answer": known.then_some("Mon parcours en contrôle de gestion."), "fact_ids": [] })
+        .map(|item| {
+            let question = item["question"].as_str().unwrap_or_default();
+            let answer = if question.contains("ERP") {
+                Value::Null
+            } else if question.contains("hors liste") {
+                json!("Peut-être")
+            } else if let Some(first) = item["options"].get(0) {
+                first.clone()
+            } else {
+                json!("Mon parcours en contrôle de gestion.")
+            };
+            json!({ "answer": answer, "fact_ids": [] })
         })
-        .collect();
-    json!({ "paragraphs": paragraphs, "answers": answers })
+        .collect()
 }

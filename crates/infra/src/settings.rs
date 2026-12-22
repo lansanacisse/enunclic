@@ -40,7 +40,7 @@ pub struct ApiSettings {
     #[serde(default = "default_rate")]
     pub requests_per_minute: u32,
     /// Sites dont l'extension peut enregistrer une offre, séparés par des virgules.
-    #[serde(default = "default_capture_sites")]
+    #[serde(default)]
     pub capture_sites: String,
     /// Domaine des adresses qui reçoivent les alertes.
     #[serde(default = "default_inbound_domain")]
@@ -94,9 +94,6 @@ fn default_addr() -> SocketAddr {
 }
 fn default_auth_rate() -> u32 {
     10
-}
-fn default_capture_sites() -> String {
-    "apec".to_owned()
 }
 fn default_inbound_domain() -> String {
     "alertes.enunclic.localhost".to_owned()

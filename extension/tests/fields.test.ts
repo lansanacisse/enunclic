@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type Clues, classify, fit } from '../lib/fields';
-import { closedSite } from '../lib/sites';
+import { siteOf } from '../lib/sites';
 
 const clues = (label: string, more: Partial<Clues> = {}): Clues => ({
   label, name: '', autocomplete: '', type: 'text', control: 'text', ...more,
@@ -20,11 +20,11 @@ describe('reconnaissance des cases', () => {
     expect(classify(clues('Pourquoi cette entreprise ?', long))).toBe('question');
   });
 
-  it('ne joint le CV que là où il est demandé, et ne coche jamais une case', () => {
+  it('ne joint le CV que là où il est demandé, et met à part les cases à cocher', () => {
     expect(classify(clues('Votre CV (PDF)', { control: 'file' }))).toBe('cv');
-    expect(classify(clues('Lettre de motivation', { control: 'file' }))).toBe('manual');
+    expect(classify(clues('Lettre de motivation', { control: 'file' }))).toBe('letter_file');
     expect(classify(clues('Diplôme', { control: 'file' }))).toBe('manual');
-    expect(classify(clues('J’accepte les conditions', { control: 'box' }))).toBe('manual');
+    expect(classify(clues('J’accepte les conditions', { control: 'box' }))).toBe('agree');
   });
 
   it('suit d’abord l’indication du site', () => {
@@ -46,6 +46,11 @@ describe('mise au format', () => {
     expect(fit(field('date'), 'dès que possible')).toBeNull();
   });
 
+  it('n’accepte un choix multiple que si tout est proposé', () => {
+    expect(fit(field('many', ['SAP', 'Sage']), 'SAP\nSage')).toBe('SAP\nSage');
+    expect(fit(field('many', ['SAP', 'Sage']), 'SAP\nOracle')).toBeNull();
+  });
+
   it('ne choisit que parmi les choix, et ne coupe jamais un texte trop long', () => {
     expect(fit(field('choice', ['Équipe', 'Projet']), 'equipe')).toBe('Équipe');
     expect(fit(field('choice', ['Oui', 'Non']), 'Peut-être')).toBeNull();
@@ -53,9 +58,9 @@ describe('mise au format', () => {
   });
 });
 
-it('reconnaît les sites fermés et leurs sous-domaines', () => {
-  expect(closedSite('https://www.apec.fr/candidat')).toBe('Apec');
-  expect(closedSite('https://fr.linkedin.com/jobs')).toBe('LinkedIn');
-  expect(closedSite('https://recrutement.apec.fr.exemple.com/')).toBeNull();
-  expect(closedSite('pas une adresse')).toBeNull();
+it('reconnaît les sites à règles particulières et leurs sous-domaines', () => {
+  expect(siteOf('https://www.apec.fr/candidat')?.access).toBe('form');
+  expect(siteOf('https://fr.linkedin.com/jobs')?.access).toBe('none');
+  expect(siteOf('https://recrutement.apec.fr.exemple.com/')).toBeNull();
+  expect(siteOf('pas une adresse')).toBeNull();
 });

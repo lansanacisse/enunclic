@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 export const HOST = 'emploi.exemple.fr';
+export const ATS = 'recrutement.exemple.fr';
+export const HOSTS = [HOST, ATS, 'www.apec.fr', 'www.linkedin.com'];
 export const PORT = 8443;
 const page = (title, body) => `<!doctype html><html lang="fr"><meta charset="utf-8"><title>${title}</title>
 <style>body{font:16px sans-serif;max-width:620px;margin:20px auto}label,legend{display:block;margin-top:12px}.piege{position:absolute;left:-5000px}.cache{display:none}</style>${body}</html>`;
@@ -40,11 +42,20 @@ const PAGES = {
       <select id="m"><option value="">Sélectionnez</option><option value="a">Équipe</option><option value="b">Projet</option></select>
       <fieldset><legend>Êtes-vous en situation de handicap ?</legend>
         <label><input type="radio" name="h" value="1"> Oui</label><label><input type="radio" name="h" value="0"> Non</label></fieldset>
+      <fieldset><legend>Quels logiciels utilisez-vous ?</legend>
+        <label><input type="checkbox" name="logiciels" value="1"> Power BI</label><label><input type="checkbox" name="logiciels" value="2"> Sage</label><label><input type="checkbox" name="logiciels" value="3"> SAP</label></fieldset>
+      <p id="ml">Niveau d'anglais</p>
+      <div id="menu" role="combobox" tabindex="0" aria-labelledby="ml" aria-expanded="false" aria-controls="liste" style="border:1px solid;padding:6px">Votre niveau</div>
+      <div id="liste" role="listbox" hidden><div role="option">Courant (C1)</div><div role="option">Intermédiaire</div></div>
+      <label for="lf">Lettre de motivation en PDF</label><input id="lf" type="file">
       <label><input id="ok" type="checkbox"> J'accepte la politique de confidentialité</label>
       <button>Envoyer ma candidature</button>
     </form>
     <script>
       // Comme beaucoup de sites, celui-ci ne croit que les événements : une valeur posée en silence est effacée.
+      // Menu fabriqué, comme en font la plupart des bibliothèques : il s'ouvre quand on appuie.
+      menu.addEventListener('mousedown', () => { liste.hidden = !liste.hidden; menu.setAttribute('aria-expanded', String(!liste.hidden)); });
+      for (const o of liste.children) o.addEventListener('click', () => { menu.textContent = o.textContent; liste.hidden = true; });
       window.envois = 0; const etat = {};
       candidature.addEventListener('submit', (e) => { e.preventDefault(); window.envois++; });
       for (const c of candidature.querySelectorAll('input:not([type=file],[type=radio],[type=checkbox]), textarea')) {
@@ -53,13 +64,15 @@ const PAGES = {
         c.addEventListener('blur', () => { c.value = etat[c.id]; });
       }
     </script>`),
+  '/integre': page('Offre et formulaire', `<script type="application/ld+json">${JSON.stringify({ ...posting, title: 'Contrôleur de gestion F/H' })}</script>
+    <h1>Contrôleur de gestion F/H</h1>${description}<iframe src="https://${ATS}:${PORT}/postuler" width="600" height="500"></iframe>`),
 };
 
 export async function openSite() {
   const folder = mkdtempSync(join(tmpdir(), 'enunclic-site-'));
   const [key, cert] = [join(folder, 'cle.pem'), join(folder, 'certificat.pem')];
   execFileSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-days', '2',
-    '-subj', `/CN=${HOST}`, '-addext', `subjectAltName=DNS:${HOST},DNS:www.apec.fr`, '-keyout', key, '-out', cert], { stdio: 'ignore' });
+    '-subj', `/CN=${HOST}`, '-addext', `subjectAltName=${HOSTS.map((host) => `DNS:${host}`).join(',')}`, '-keyout', key, '-out', cert], { stdio: 'ignore' });
   const server = createServer({ key: readFileSync(key), cert: readFileSync(cert) }, (request, response) => {
     const body = PAGES[new URL(request.url, 'https://x').pathname] ?? page('Offre fermée', `<h1>Offre</h1><p>${'Texte réservé au site. '.repeat(40)}</p>`);
     response.setHeader('content-type', 'text/html; charset=utf-8');

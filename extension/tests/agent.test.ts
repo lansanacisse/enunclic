@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filling, missing, questionsOf } from '../lib/agent';
+import { NO, YES, filling, missing, questionsOf } from '../lib/agent';
 import type { FormField } from '../lib/fields';
 
 let next = 0;
@@ -15,7 +15,7 @@ describe('ce que l’agent demande', () => {
     const many = Array.from({ length: 200 }, (_, i) => `Pays ${i}`);
     const fields = [
       field('Prénom', { kind: 'first_name' }), field('Préavis'), field('Préavis'), field('Déjà répondu', { filled: true }),
-      field('Pays', { control: 'choice', options: many }), field('J’accepte', { kind: 'manual', control: 'box' }),
+      field('Pays', { control: 'choice', options: many }), field('J’accepte', { kind: 'agree', control: 'box' }),
     ];
     expect(questionsOf(fields)).toEqual([{ label: 'Préavis', options: [] }, { label: 'Pays', options: [] }]);
   });
@@ -44,13 +44,25 @@ describe('ce que l’agent demande', () => {
 it('remplit ce qu’il sait et liste le reste, sans toucher aux cases déjà remplies', () => {
   const fields = [
     field('Nom', { kind: 'last_name' }), field('E-mail', { kind: 'email', filled: true }), field('CV', { kind: 'cv', control: 'file' }),
-    field('Lettre', { kind: 'letter', control: 'long', max: 10 }), field('RQTH'), field('J’accepte', { kind: 'manual', control: 'box' }),
+    field('Lettre', { kind: 'letter', control: 'long', max: 10 }), field('RQTH'), field('J’accepte', { kind: 'agree', control: 'box' }),
     field('ERP', { required: true }), field('Hobby'),
   ];
   const data = { identity, email: 'c@exemple.fr', letter: 'Madame, Monsieur, bonjour', answers: [] };
-  const { items, todo } = filling(fields, data, { RQTH: 'Non' }, { base64: 'AA==', name: 'CV.pdf' });
+  const { items, todo } = filling(fields, data, { RQTH: 'Non' }, { cv: { base64: 'AA==', name: 'CV.pdf' }, letter: null });
   expect(items.map((i) => i.value ?? i.file?.name)).toEqual(['Exemple', 'CV.pdf', 'Non']);
   expect(todo.map((t) => [t.label, t.text])).toEqual([
     ['Lettre', 'Madame, Monsieur, bonjour'], ['J’accepte', null], ['ERP', null],
   ]);
+});
+
+it('ne coche une case que sur un oui explicite', () => {
+  const box = field('J’accepte les conditions', { kind: 'agree', control: 'box', required: true });
+  const many = field('Logiciels', { control: 'many', options: ['SAP', 'Sage'] });
+  expect(missing([box, many], known).map((a) => [a.label, a.local])).toEqual([['J’accepte les conditions', true], ['Logiciels', true]]);
+  const data = { identity, email: '', letter: '', answers: [] };
+  const files = { cv: null, letter: null };
+  expect(filling([box], data, { [box.label]: YES }, files).items).toHaveLength(1);
+  for (const local of [{ [box.label]: NO }, {}] as Record<string, string>[]) {
+    expect(filling([box], data, local, files).items).toEqual([]);
+  }
 });

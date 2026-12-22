@@ -53,16 +53,18 @@ On peut lui écrire à tout moment, par exemple « raccourcis la lettre ».
 - Une case déjà remplie n'est pas modifiée. Une case cachée est ignorée, c'est souvent un piège à robots.
 - Les questions sur la santé, l'âge, la nationalité ou la famille restent dans le panneau. Elles sont
   reconnues à leurs mots (`crates/domain/src/question.rs`), liste à compléter à l'usage.
-- Apec, Welcome to the Jungle, HelloWork, LinkedIn et Indeed ne sont ni lus ni remplis sans leur accord
-  (`lib/sites.ts` et `crates/infra/src/offer_url.rs`). L'annonce s'y colle à la main.
+- Le formulaire se remplit sur tous les sites sauf LinkedIn, qui interdit les extensions agissant sur ses pages.
+  Sur Apec, Welcome to the Jungle, HelloWork et Indeed, l'annonce se colle à la main (`lib/sites.ts`).
+- Une case à cocher n'est cochée que si l'utilisateur répond « Oui » à la question posée.
+- Un formulaire venu d'un autre site, affiché dans un cadre, demande un accord du navigateur pour ce site.
 - La recherche de communes interroge `geo.api.gouv.fr`, avec le seul texte saisi.
 
 ## Pas encore fait
 
 - **Sélection quotidienne et alertes e-mail** : écrites, masquées en attendant les autorisations.
   `DAILY_SELECTION` dans `lib/features.ts` les réaffiche.
-- Formulaires placés dans un cadre d'un autre site : il faut les ouvrir dans leur propre onglet.
-- Listes déroulantes fabriquées par le site, cases à cocher multiples, lettre à joindre en fichier : à faire à la main.
+- Applications mobiles et logiciels hors du navigateur.
+- Fichiers autres que le CV et la lettre, menus qui ne suivent pas les conventions du web.
 - Essais sur de vrais sites d'entreprises.
 - Publication sur les boutiques, politique de confidentialité et textes d'accord relus par un juriste.
 - Les données déclarées à Firefox sont à revoir avant publication.

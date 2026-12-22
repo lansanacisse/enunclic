@@ -4,7 +4,7 @@
  * Il lit l'offre et le formulaire, puis remplit les cases sur demande. Il ne clique jamais sur un
  * bouton et n'envoie jamais le formulaire. Il ne transmet rien : le panneau reçoit le résultat.
  */
-import { type Control, type FormField, classify, plain } from './fields';
+import { AND, type Control, type FormField, classify, plain } from './fields';
 
 export interface PageOffer {
   title: string;
@@ -20,6 +20,8 @@ export interface PageScan {
   /** Absente si la page ne ressemble pas à une annonce. */
   offer: PageOffer | null;
   fields: FormField[];
+  /** Pour choisir entre la page et ses cadres. */
+  score: number;
   /** Le formulaire est peut-être dans un cadre d'un autre site, invisible d'ici. */
   frame: string | null;
 }
@@ -32,7 +34,10 @@ export interface Filling {
 
 export type Filled = { stale: true } | { stale: false; done: number[]; failed: number[] };
 
-type Target = HTMLElement | HTMLInputElement[];
+/** Une case, un groupe de choix, ou un menu fabriqué par le site. */
+type Target = { one: HTMLElement } | { radios: HTMLInputElement[] } | { boxes: HTMLInputElement[] } | { menu: HTMLElement };
+const elements = (target: Target): HTMLElement[] =>
+  'one' in target ? [target.one] : 'menu' in target ? [target.menu] : 'radios' in target ? target.radios : target.boxes;
 /** Dernières lectures : le panneau et l'onglet d'Enunclic peuvent lire la même page. */
 const scans = new Map<string, Target[]>();
 const KEPT = 4;
@@ -108,6 +113,83 @@ function readOffer(): PageOffer | null {
   return { title: heading, company: line(site, 160), location: '', description };
 }
 
+// ---- Menus fabriqués par le site ----
+
+const isMenu = (element: HTMLElement) =>
+  !(element instanceof HTMLSelectElement) &&
+  (element.getAttribute('role') === 'combobox' || element.getAttribute('aria-haspopup') === 'listbox') &&
+  !element.querySelector('[role=combobox], input:not([type=hidden])');
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function press(element: HTMLElement, ...names: string[]) {
+  const view = element.ownerDocument.defaultView;
+  for (const name of names) {
+    const init = { bubbles: true, cancelable: true, composed: true, button: 0, view };
+    element.dispatchEvent(name.startsWith('pointer') ? new PointerEvent(name, { ...init, pointerId: 1, pointerType: 'mouse', isPrimary: true }) : new MouseEvent(name, init));
+  }
+}
+
+function choices(menu: HTMLElement): HTMLElement[] {
+  const root = menu.getRootNode() as Document | ShadowRoot;
+  const id = menu.getAttribute('aria-controls') ?? menu.getAttribute('aria-owns');
+  const list = id ? root.getElementById(id) : null;
+  return [...(list ?? document).querySelectorAll<HTMLElement>('[role=option]')].filter((o) => o.getAttribute('aria-disabled') !== 'true' && visible(o));
+}
+
+/** Certains menus s'ouvrent quand on appuie, d'autres quand on relâche. */
+async function openMenu(menu: HTMLElement): Promise<HTMLElement[]> {
+  if (choices(menu).length) return choices(menu);
+  menu.focus({ preventScroll: true });
+  press(menu, 'pointerdown', 'mousedown');
+  await pause(80);
+  if (!choices(menu).length) press(menu, 'pointerup', 'mouseup', 'click');
+  for (let i = 0; i < 8 && !choices(menu).length; i++) await pause(50);
+  return choices(menu);
+}
+
+/** Sans la touche Échap ni clic ailleurs, qui fermeraient aussi la fenêtre du formulaire. */
+async function closeMenu(menu: HTMLElement) {
+  if (choices(menu).length) press(menu, 'pointerdown', 'mousedown');
+  await pause(50);
+  if (choices(menu).length) press(menu, 'pointerup', 'mouseup', 'click');
+  menu.blur();
+}
+
+const optionText = (option: HTMLElement) => line(option.innerText, 200);
+
+async function readMenus(found: Found[]) {
+  for (const { field, target } of found) {
+    if (!('menu' in target) || field.filled || !['question'].includes(field.kind)) continue;
+    const options = [...new Set((await openMenu(target.menu)).map(optionText).filter(Boolean))];
+    await closeMenu(target.menu);
+    if (!options.length) continue;
+    field.control = 'choice';
+    field.options = options;
+    field.filled = options.includes(line(target.menu.innerText, 200));
+  }
+}
+
+async function chooseInMenu(menu: HTMLElement, value: string): Promise<boolean> {
+  if (menu instanceof HTMLInputElement && !menu.readOnly) {
+    // Une ville, par exemple : la liste dépend de ce qui est tapé.
+    menu.focus({ preventScroll: true });
+    menu.value = value;
+    notify(menu, 'input');
+    for (let i = 0; i < 20 && !choices(menu).length; i++) await pause(50);
+  } else await openMenu(menu);
+  const wanted = plain(value);
+  const all = choices(menu);
+  const option = all.find((o) => plain(optionText(o)) === wanted) ?? all.find((o) => plain(optionText(o)).startsWith(`${wanted} `));
+  if (!option) {
+    if (all.length) await closeMenu(menu);
+    return menu instanceof HTMLInputElement && !all.length && menu.value === value;
+  }
+  press(option, 'pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click');
+  await pause(80);
+  return !choices(menu).length || option.getAttribute('aria-selected') === 'true';
+}
+
 // ---- Formulaire ----
 
 const IGNORED_TYPES = ['hidden', 'submit', 'button', 'reset', 'image', 'password', 'search', 'color', 'range'];
@@ -123,7 +205,8 @@ function visible(element: HTMLElement): boolean {
 function byIds(element: HTMLElement, attribute: string): string {
   const root = element.getRootNode() as Document | ShadowRoot;
   const ids = element.getAttribute(attribute)?.split(/\s+/) ?? [];
-  return ids.map((id) => root.getElementById(id)?.textContent ?? '').join(' ');
+  // Un menu se cite souvent lui-même, avec sa valeur du moment.
+  return ids.map((id) => root.getElementById(id)).filter((node) => node && !element.contains(node)).map((node) => node?.textContent ?? '').join(' ');
 }
 
 /** Intitulé sans l'astérisque ni les mentions « obligatoire ». */
@@ -196,13 +279,20 @@ interface Found {
   form: Element | null;
 }
 
-function inspect(element: HTMLElement, radiosSeen: Set<string>): Found | null {
+function inspect(element: HTMLElement, seen: Set<string>): Found | null {
   const form = element.closest('form');
+  if (isMenu(element)) {
+    if (!visible(element) || element.closest('[role=search], nav, footer') || element.getAttribute('aria-disabled') === 'true') return null;
+    const label = labelOf(element);
+    const input = element instanceof HTMLInputElement ? element : null;
+    const kind = classify({ label, name: input?.name || element.id, autocomplete: input?.autocomplete ?? '', type: '', control: 'text' });
+    return { form, target: { menu: element }, field: { kind, control: 'text', label, required: element.getAttribute('aria-required') === 'true' || !!input?.required, options: [], max: null, filled: !!input?.value.trim() } };
+  }
   if (element.isContentEditable && element.getAttribute('role') === 'textbox') {
     if (!visible(element)) return null;
     const label = labelOf(element);
     const kind = classify({ label, name: '', autocomplete: '', type: '', control: 'long' });
-    return { form, target: element, field: { kind, control: 'long', label, required: element.getAttribute('aria-required') === 'true', options: [], max: null, filled: !!tidy(element.innerText) } };
+    return { form, target: { one: element }, field: { kind, control: 'long', label, required: element.getAttribute('aria-required') === 'true', options: [], max: null, filled: !!tidy(element.innerText) } };
   }
   if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement || element instanceof HTMLSelectElement)) return null;
   const type = element instanceof HTMLInputElement ? element.type : '';
@@ -210,15 +300,26 @@ function inspect(element: HTMLElement, radiosSeen: Set<string>): Found | null {
   if (!(element instanceof HTMLSelectElement) && element.readOnly) return null;
   if (element.closest('[role=search], nav, footer')) return null;
 
-  if (type === 'radio') {
-    const radio = element as HTMLInputElement;
-    const root = radio.form ?? (radio.getRootNode() as Document | ShadowRoot);
-    const radios = [...root.querySelectorAll<HTMLInputElement>('input[type=radio]')].filter((r) => r.name === radio.name && !r.disabled);
-    if (!radio.name || radiosSeen.has(radio.name)) return null;
-    radiosSeen.add(radio.name);
-    if (!radios.some((r) => visible(r) || [...(r.labels ?? [])].some(visible))) return null;
-    const label = groupLabel(radios) || radio.name;
-    return { form, target: radios, field: { kind: 'question', control: 'choice', label, required: radios.some((r) => r.required), options: radios.map(optionLabel), max: null, filled: radios.some((r) => r.checked) } };
+  if (type === 'radio' || type === 'checkbox') {
+    const input = element as HTMLInputElement;
+    const root = input.form ?? (input.getRootNode() as Document | ShadowRoot);
+    const group = input.name
+      ? [...root.querySelectorAll<HTMLInputElement>(`input[type=${type}]`)].filter((other) => other.name === input.name && !other.disabled)
+      : [input];
+    if (type === 'radio' || group.length > 1) {
+      if (!input.name || seen.has(`${type} ${input.name}`)) return null;
+      seen.add(`${type} ${input.name}`);
+      if (!group.some((item) => visible(item) || [...(item.labels ?? [])].some(visible))) return null;
+      const label = groupLabel(group) || cleanLabel(input.name.replace(/[_\-[\].]+/g, ' '));
+      return {
+        form,
+        target: type === 'radio' ? { radios: group } : { boxes: group },
+        field: {
+          kind: 'question', control: type === 'radio' ? 'choice' : 'many', label, required: group.some((item) => item.required),
+          options: group.map(optionLabel), max: null, filled: group.some((item) => item.checked),
+        },
+      };
+    }
   }
 
   const shown = visible(element) || ((type === 'file' || type === 'checkbox') && [...(element.labels ?? [])].some(visible));
@@ -243,13 +344,13 @@ function inspect(element: HTMLElement, radiosSeen: Set<string>): Found | null {
   const max = element instanceof HTMLSelectElement || element.maxLength < 1 ? null : element.maxLength;
   return {
     form,
-    target: element,
+    target: { one: element },
     field: { kind, control, label, required: element.required || element.getAttribute('aria-required') === 'true', options: options.map((o) => line(o.text, 200)), max, filled },
   };
 }
 
 /** Garde le formulaire de candidature, pas la recherche ni l'inscription à une lettre d'information. */
-function readForm(): Found[] {
+function readForm(): { found: Found[]; score: number } {
   const seen = new Set<string>();
   const groups = new Map<Element | null, Found[]>();
   for (const element of deep(document)) {
@@ -257,14 +358,14 @@ function readForm(): Found[] {
     if (found && found.field.label) groups.set(found.form, [...(groups.get(found.form) ?? []), found]);
   }
   const score = (items: Found[]) =>
-    items.reduce((sum, { field }) => sum + (field.kind === 'cv' ? 5 : field.kind === 'letter' ? 3 : ['question', 'manual'].includes(field.kind) ? 0.5 : 2), 0);
+    items.reduce((sum, { field }) => sum + (field.kind === 'cv' ? 5 : field.kind === 'letter' ? 3 : ['question', 'manual', 'agree'].includes(field.kind) ? 0.5 : 2), 0);
   let best: Found[] = [];
   for (const [form, items] of groups) {
     // Une page de connexion n'est pas une candidature.
     const login = form?.querySelector('input[type=password]') && items.length <= 3;
     if (!login && score(items) > score(best)) best = items;
   }
-  return score(best) >= 4 ? best : [];
+  return score(best) >= 4 ? { found: best, score: score(best) } : { found: [], score: 0 };
 }
 
 function outsideFrame(): string | null {
@@ -280,15 +381,29 @@ function outsideFrame(): string | null {
   return null;
 }
 
-export function scan(): PageScan {
-  const found = readForm();
+let running: Promise<unknown> = Promise.resolve();
+
+/** Une seule action à la fois : deux lectures simultanées se fermeraient mutuellement les menus. */
+function alone<T>(action: () => Promise<T>): Promise<T> {
+  const next = running.then(action, action);
+  running = next.catch(() => undefined);
+  return next;
+}
+
+/** `withOffer` est faux sur les sites dont l'annonce ne doit pas être copiée : seul le formulaire est lu. */
+export const scan = (withOffer: boolean) => alone(() => read(withOffer));
+
+async function read(withOffer: boolean): Promise<PageScan> {
+  const { found, score } = readForm();
+  await readMenus(found);
   const token = crypto.randomUUID();
   scans.set(token, found.map((item) => item.target));
   for (const old of [...scans.keys()].slice(0, -KEPT)) scans.delete(old);
   return {
     token,
     url: location.href,
-    offer: readOffer(),
+    score,
+    offer: withOffer ? readOffer() : null,
     fields: found.map((item, id) => ({ id, ...item.field })),
     frame: found.length ? null : outsideFrame(),
   };
@@ -299,15 +414,28 @@ export function scan(): PageScan {
 const notify = (element: HTMLElement, ...events: string[]) =>
   events.forEach((name) => element.dispatchEvent(new Event(name, { bubbles: true, composed: true })));
 
-function put(target: Target, item: Filling): boolean {
-  if (Array.isArray(target)) {
-    const radio = target.find((r) => optionLabel(r) === item.value);
-    if (!radio?.isConnected) return false;
-    // Un clic sur un choix ne valide rien, et certains sites n'écoutent que lui.
-    radio.click();
-    return radio.checked;
+async function put(target: Target, item: Filling): Promise<boolean> {
+  if (!elements(target)[0]?.isConnected) return false;
+  // Un clic sur un choix ne valide rien, et certains sites n'écoutent que lui.
+  if ('radios' in target) {
+    const radio = target.radios.find((r) => optionLabel(r) === item.value);
+    radio?.click();
+    return !!radio?.checked;
   }
-  if (!target.isConnected) return false;
+  if ('boxes' in target) {
+    const wanted = (item.value ?? '').split(AND);
+    for (const box of target.boxes) if (wanted.includes(optionLabel(box)) !== box.checked) box.click();
+    return target.boxes.every((box) => wanted.includes(optionLabel(box)) === box.checked);
+  }
+  if ('menu' in target) return chooseInMenu(target.menu, item.value ?? '');
+  return putOne(target.one, item);
+}
+
+function putOne(target: HTMLElement, item: Filling): boolean {
+  if (target instanceof HTMLInputElement && target.type === 'checkbox') {
+    if (!target.checked) target.click();
+    return target.checked;
+  }
   if (item.file) {
     if (!(target instanceof HTMLInputElement) || target.type !== 'file') return false;
     const bytes = Uint8Array.from(atob(item.file.base64), (c) => c.charCodeAt(0));
@@ -339,7 +467,7 @@ function put(target: Target, item: Filling): boolean {
 }
 
 const mark = (target: Target) => {
-  for (const element of [target].flat()) {
+  for (const element of elements(target)) {
     // Case cachée derrière un bouton : on entoure son étiquette.
     const labels = [...((element as HTMLInputElement).labels ?? [])];
     const shown = visible(element) ? element : labels.find(visible);
@@ -348,17 +476,19 @@ const mark = (target: Target) => {
   }
 };
 
-export function fill(token: string, items: Filling[]): Filled {
+export const fill = (token: string, items: Filling[]) => alone(() => write(token, items));
+
+async function write(token: string, items: Filling[]): Promise<Filled> {
   const targets = scans.get(token);
   // Un site d'une seule page peut avoir remplacé le formulaire sans se recharger.
-  if (!targets || (targets.length > 0 && !targets.some((target) => [target].flat()[0]?.isConnected))) return { stale: true };
+  if (!targets || (targets.length > 0 && !targets.some((target) => elements(target)[0]?.isConnected))) return { stale: true };
   const done: number[] = [];
   const failed: number[] = [];
   for (const item of items) {
     const target = targets[item.id];
     let ok = false;
     try {
-      ok = !!target && put(target, item);
+      ok = !!target && (await put(target, item));
     } catch {
       ok = false;
     }
@@ -366,4 +496,21 @@ export function fill(token: string, items: Filling[]): Filled {
     (ok ? done : failed).push(item.id);
   }
   return { stale: false, done, failed };
+}
+
+/** Amène l'utilisateur au bouton d'envoi. C'est à lui de cliquer. */
+export function showSend(token: string): boolean {
+  const [first] = scans.get(token) ?? [];
+  const form = first && elements(first)[0]?.closest('form');
+  const zone = form ?? document;
+  const buttons = [...zone.querySelectorAll<HTMLElement>('button, input[type=submit], [role=button]')].filter(visible);
+  const text = (button: HTMLElement) => plain(button instanceof HTMLInputElement ? button.value : button.innerText);
+  const button =
+    buttons.findLast((b) => /\b(envoyer|postuler|soumettre|submit|apply|send|valider|suivant|continuer|next|continue)\b/.test(text(b))) ??
+    (form ? buttons.findLast((b) => (b as HTMLButtonElement).type === 'submit') : undefined);
+  if (!button) return false;
+  button.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  button.style.setProperty('outline', '3px solid #d9930d');
+  button.style.setProperty('outline-offset', '3px');
+  return true;
 }

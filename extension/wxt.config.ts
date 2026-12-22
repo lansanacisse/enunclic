@@ -13,6 +13,8 @@ export default defineConfig({
     action: { default_title: 'Ouvrir Enunclic sur cette page', ...(browser === 'firefox' && { default_area: 'navbar' }) },
     commands: { _execute_action: { suggested_key: { default: 'Alt+Shift+E' } } },
     permissions: ['storage', 'activeTab', 'scripting'],
+    // Demandé cadre par cadre, quand un formulaire vient d'un autre site que la page.
+    optional_host_permissions: ['https://*/*'],
     // Un motif d'adresse ne peut pas contenir de port : le navigateur le refuse.
     host_permissions: [`${api.protocol}//${api.hostname}/*`],
     content_security_policy: {

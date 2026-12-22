@@ -68,6 +68,20 @@ pub fn same_company(a: &str, b: &str) -> bool {
     a == b || (a.len() >= 3 && contains_words(&b, &a)) || (b.len() >= 3 && contains_words(&a, &b))
 }
 
+/// Nom sans forme juridique, mais avec sa casse et ses accents.
+#[must_use]
+pub fn company_core(raw: &str) -> String {
+    let words: Vec<&str> = raw
+        .split_whitespace()
+        .filter(|word| !LEGAL_FORMS.contains(&normalize(&word.replace('.', "")).as_str()))
+        .collect();
+    if words.is_empty() {
+        raw.trim().to_owned()
+    } else {
+        words.join(" ")
+    }
+}
+
 const COMMON_WORDS: [&str; 16] = [
     "des", "les", "aux", "sur", "pour", "chez", "avec", "une", "par", "dans", "hf", "fh", "the",
     "and", "for", "son",

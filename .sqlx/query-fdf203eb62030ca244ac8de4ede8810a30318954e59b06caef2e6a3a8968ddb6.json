@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO applications (id, user_id, offer_id, offer_snapshot_enc, questions_enc)\n         VALUES ($1, $2, $3, $4, $5)\n         ON CONFLICT (id) DO UPDATE SET status = 'preparing', error_code = NULL,\n           questions_enc = EXCLUDED.questions_enc, updated_at = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Bytea",
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fdf203eb62030ca244ac8de4ede8810a30318954e59b06caef2e6a3a8968ddb6"
+}

@@ -1,16 +1,21 @@
 //! Accès à la base, chiffrement, e-mails et configuration.
 
 pub mod alerts;
+pub mod applications;
 pub mod codes;
 pub mod crypto;
+pub mod cv;
 pub mod export;
 pub mod france_travail;
 pub mod import;
+pub mod llm;
 pub mod mail;
 pub mod matching;
 pub mod offer_url;
 pub mod outbox;
 pub mod password;
+mod person;
+pub mod selection;
 pub mod settings;
 pub mod store;
 pub mod telemetry;
@@ -35,6 +40,8 @@ pub enum InfraError {
     Mail(&'static str),
     #[error("France Travail : {0}")]
     FranceTravail(#[from] france_travail::FranceTravailError),
+    #[error("modèle de langage : {0}")]
+    Llm(#[from] llm::LlmError),
     #[error("tâche interrompue")]
     Interrupted,
 }

@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE offer_matches SET score = $2, reasons_enc = $3, model = $4, profile_version = $5\n             WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int2",
+        "Bytea",
+        "Text",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ab67edacfbae19c986b60ba86dae9e77d3fccad93aef8d9f22dc919da619471f"
+}

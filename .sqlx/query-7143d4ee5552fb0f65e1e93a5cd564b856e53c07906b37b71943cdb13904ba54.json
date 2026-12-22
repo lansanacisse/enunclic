@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE cv_imports SET status = 'failed', error_code = $2, pdf_enc = NULL\n         WHERE id = $1 AND status IN ('pending', 'running')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7143d4ee5552fb0f65e1e93a5cd564b856e53c07906b37b71943cdb13904ba54"
+}

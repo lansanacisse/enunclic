@@ -16,6 +16,12 @@ pub enum TaskKind {
     ImportOffers,
     /// Sujet : le compte.
     MatchOffers,
+    /// Sujet : l'import de CV.
+    ParseCv,
+    /// Sujet : le compte.
+    BuildSelection,
+    /// Sujet : la candidature.
+    GenerateApplication,
 }
 
 impl TaskKind {
@@ -25,14 +31,24 @@ impl TaskKind {
             Self::ExportAccount => "export_account",
             Self::ImportOffers => "import_offers",
             Self::MatchOffers => "match_offers",
+            Self::ParseCv => "parse_cv",
+            Self::BuildSelection => "build_selection",
+            Self::GenerateApplication => "generate_application",
         }
     }
 
     #[must_use]
     pub fn parse(raw: &str) -> Option<Self> {
-        [Self::ExportAccount, Self::ImportOffers, Self::MatchOffers]
-            .into_iter()
-            .find(|kind| kind.as_str() == raw)
+        [
+            Self::ExportAccount,
+            Self::ImportOffers,
+            Self::MatchOffers,
+            Self::ParseCv,
+            Self::BuildSelection,
+            Self::GenerateApplication,
+        ]
+        .into_iter()
+        .find(|kind| kind.as_str() == raw)
     }
 }
 

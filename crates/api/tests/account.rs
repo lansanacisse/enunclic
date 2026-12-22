@@ -811,3 +811,53 @@ async fn forwarded_alerts_become_private_offers(pool: PgPool) {
         .unwrap();
     assert_eq!(offers, 1);
 }
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn a_cv_upload_is_checked(pool: PgPool) {
+    let server = Server::start(pool).await;
+    let session = server.sign_up(EMAIL).await;
+    let t = token(&session);
+    let upload = async |body: Vec<u8>| {
+        let request = server.client.post(format!("{}/v1/profile/cv", server.base));
+        let request = request
+            .bearer_auth(t)
+            .header("content-type", "application/pdf");
+        request
+            .body(body)
+            .send()
+            .await
+            .map(|response| response.status().as_u16())
+    };
+    let pdf = |size: usize| [b"%PDF-1.4".to_vec(), vec![b' '; size]].concat();
+    assert_eq!(upload(pdf(10)).await.unwrap(), 403, "accord nécessaire");
+    server.consent(t, "ai_processing").await;
+    assert_eq!(upload(b"PK bureautique".to_vec()).await.unwrap(), 400);
+    assert_eq!(upload(pdf(1_000_000)).await.unwrap(), 202);
+    // Le serveur peut couper la connexion avant la fin d'un envoi trop gros.
+    assert!(
+        upload(pdf(6_000_000))
+            .await
+            .map_or(true, |status| status == 413)
+    );
+
+    let (_, today) = server.get("/selections/today", t).await;
+    assert_eq!(today["status"], "pending");
+    assert_eq!(today["missing"], json!(["confirmed_facts", "job_titles"]));
+    let unknown = json!({ "offer_id": uuid::Uuid::now_v7() });
+    let (status, body) = server
+        .call(Method::POST, "/applications", t, unknown.clone())
+        .await;
+    assert_eq!(
+        (status.as_u16(), body["code"].as_str()),
+        (409, Some("no_confirmed_fact"))
+    );
+    let skill = json!({ "content": { "kind": "skill", "name": "Excel" } });
+    server.call(Method::POST, "/profile/facts", t, skill).await;
+    assert_eq!(
+        server
+            .call(Method::POST, "/applications", t, unknown)
+            .await
+            .0,
+        404
+    );
+}

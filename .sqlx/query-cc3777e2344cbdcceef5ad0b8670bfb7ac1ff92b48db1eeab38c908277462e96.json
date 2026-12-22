@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO daily_selections (id, user_id, selection_date)\n         VALUES ($1, $2, (now() AT TIME ZONE 'Europe/Paris')::date) ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "cc3777e2344cbdcceef5ad0b8670bfb7ac1ff92b48db1eeab38c908277462e96"
+}

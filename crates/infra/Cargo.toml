@@ -13,8 +13,10 @@ chacha20poly1305.workspace = true
 config.workspace = true
 getrandom.workspace = true
 hmac.workspace = true
+garde.workspace = true
 lettre.workspace = true
 mail-parser.workspace = true
+pdf-extract.workspace = true
 reqwest.workspace = true
 scraper.workspace = true
 secrecy.workspace = true
@@ -27,12 +29,14 @@ time.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+utoipa.workspace = true
 uuid.workspace = true
 zeroize.workspace = true
 
 [dev-dependencies]
 axum.workspace = true
 fake-france-travail.workspace = true
+fake-mistral.workspace = true
 
 [lints]
 workspace = true

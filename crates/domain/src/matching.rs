@@ -3,6 +3,7 @@
 //! Une information absente de l'offre n'élimine jamais : elle devient un point à vérifier.
 
 use serde::{Deserialize, Serialize};
+use utoipa::ToSchema;
 
 use crate::{
     criteria::{Criteria, Location, RemoteMode},
@@ -39,7 +40,7 @@ impl Rule {
 }
 
 /// Information que l'offre ne donne pas.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ToCheck {
     Contract,

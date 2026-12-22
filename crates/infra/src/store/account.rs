@@ -275,6 +275,15 @@ pub async fn purge_expired(pool: &PgPool) -> Result<Purged> {
             .execute(pool)
             .await?
             .rows_affected();
+    let selections =
+        sqlx::query!("DELETE FROM daily_selections WHERE created_at < now() - interval '90 days'")
+            .execute(pool)
+            .await?
+            .rows_affected();
+    let usage = sqlx::query!("DELETE FROM llm_usage WHERE created_at < now() - interval '90 days'")
+        .execute(pool)
+        .await?
+        .rows_affected();
     let runs =
         sqlx::query!("DELETE FROM ingestion_runs WHERE started_at < now() - interval '90 days'")
             .execute(pool)
@@ -282,12 +291,18 @@ pub async fn purge_expired(pool: &PgPool) -> Result<Purged> {
             .rows_affected();
     Ok(Purged {
         offers,
-        history: matches + emails + runs,
+        history: matches + emails + selections + usage + runs,
         tokens,
         codes,
         exports,
         accounts,
     })
+}
+
+pub async fn email(pool: &PgPool, key: &UserKey, user: Uuid) -> Result<Option<String>> {
+    Ok(email_and_creation(pool, key, user)
+        .await?
+        .map(|(email, _)| email))
 }
 
 pub(crate) async fn email_and_creation(

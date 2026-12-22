@@ -1,0 +1,188 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT i.rank, i.decision, m.id AS match_id, COALESCE(m.score, 0::smallint) AS \"score!\",\n             m.reasons_enc, o.id AS offer_id, o.source::text AS \"source!\", o.title, o.company_name,\n             o.location_label, o.contract_type::text AS contract_type,\n             o.remote_mode::text AS remote_mode, o.salary_min_eur, o.salary_max_eur, o.url,\n             o.source_updated_at\n           FROM daily_selection_items i JOIN offer_matches m ON m.id = i.match_id\n           JOIN offers o ON o.id = m.offer_id WHERE i.selection_id = $1 ORDER BY i.rank",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "rank",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "daily_selection_items",
+            "name": "rank"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "decision",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "daily_selection_items",
+            "name": "decision"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "match_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "offer_matches",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "score!",
+        "type_info": "Int2",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "reasons_enc",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "offer_matches",
+            "name": "reasons_enc"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "offer_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "offers",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "source!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "offers",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "company_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "offers",
+            "name": "company_name"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "location_label",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "offers",
+            "name": "location_label"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "contract_type",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 11,
+        "name": "remote_mode",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 12,
+        "name": "salary_min_eur",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "offers",
+            "name": "salary_min_eur"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "salary_max_eur",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "offers",
+            "name": "salary_max_eur"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "offers",
+            "name": "url"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "source_updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "offers",
+            "name": "source_updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      true,
+      false,
+      null,
+      false,
+      true,
+      true,
+      null,
+      null,
+      true,
+      true,
+      false,
+      true
+    ]
+  },
+  "hash": "df9853a99470b906f8f3f9f08a4efe91d2fb22b6746106b435efe60c2634549f"
+}

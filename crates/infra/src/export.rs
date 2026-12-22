@@ -2,6 +2,7 @@
 //!
 //! Chaque étape qui ajoute des données personnelles doit compléter `Archive`.
 
+use base64::{Engine, engine::general_purpose::STANDARD};
 use jobless_domain::{criteria::Criteria, profile::Identity};
 use serde::Serialize;
 use sqlx::PgPool;
@@ -11,7 +12,9 @@ use zeroize::Zeroizing;
 
 use crate::{
     Result,
+    applications::{self, ApplicationDetail},
     crypto::{Keyring, Slot, UserKey},
+    cv,
     matching::{self, MatchSummary},
     outbox,
     store::{self, consents::ConsentRecord, facts::Fact, offers::OfferSummary},
@@ -31,6 +34,9 @@ struct Archive {
     /// Offres affichées puis enregistrées, ou reçues par e-mail.
     private_offers: Vec<OfferSummary>,
     matches: Vec<MatchSummary>,
+    applications: Vec<ApplicationDetail>,
+    /// Dernier CV importé, en base64.
+    cv_pdf_base64: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -154,6 +160,10 @@ pub async fn build(pool: &PgPool, keyring: &Keyring, export: Uuid) -> Result<()>
             .map(|a| a.address),
         private_offers: store::offers::private_summaries(pool, user).await?,
         matches: matching::summaries(pool, &key, user).await?,
+        applications: applications::export(pool, &key, user).await?,
+        cv_pdf_base64: cv::current_pdf(pool, &key, user)
+            .await?
+            .map(|pdf| STANDARD.encode(pdf.as_slice())),
     };
     sqlx::query!(
         "UPDATE account_exports

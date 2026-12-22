@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT m.id FROM offer_matches m JOIN offers o ON o.id = m.offer_id\n         WHERE m.user_id = $1 AND m.criteria_version = $2 AND m.rejected_by IS NULL AND m.score >= $3\n           AND NOT EXISTS (SELECT 1 FROM applications a WHERE a.user_id = $1 AND a.offer_id = o.id)\n           AND NOT EXISTS (SELECT 1 FROM daily_selection_items i\n             JOIN offer_matches pm ON pm.id = i.match_id JOIN offers po ON po.id = pm.offer_id\n             WHERE i.user_id = $1 AND (po.id = o.id OR po.fingerprint = o.fingerprint))\n         ORDER BY m.score DESC, o.published_at DESC NULLS LAST, m.id LIMIT 5",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "offer_matches",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Int2"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a31e6743541ffde84064c122755a71da63a49673c8baa453abe8758e3efde173"
+}

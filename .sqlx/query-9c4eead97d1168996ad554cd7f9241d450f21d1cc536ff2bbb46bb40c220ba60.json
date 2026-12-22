@@ -1,0 +1,91 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT m.id, m.reasons_enc, o.title, o.company_name, o.location_label, o.description\n         FROM offer_matches m JOIN offers o ON o.id = m.offer_id\n         WHERE m.user_id = $1 AND m.criteria_version = $2 AND m.rejected_by IS NULL\n           AND (m.score IS NULL OR m.profile_version < $3)\n           AND NOT EXISTS (SELECT 1 FROM daily_selection_items i WHERE i.match_id = m.id)\n         ORDER BY COALESCE(o.published_at, o.first_seen_at) DESC, m.id LIMIT $4",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "offer_matches",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "reasons_enc",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "offer_matches",
+            "name": "reasons_enc"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "offers",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "company_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "offers",
+            "name": "company_name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "location_label",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "offers",
+            "name": "location_label"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "offers",
+            "name": "description"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Int4",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "9c4eead97d1168996ad554cd7f9241d450f21d1cc536ff2bbb46bb40c220ba60"
+}

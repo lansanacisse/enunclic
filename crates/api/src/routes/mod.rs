@@ -1,10 +1,13 @@
 mod account;
+mod applications;
 mod auth;
 mod consents;
 mod criteria;
+mod cv;
 mod inbound;
 mod offers;
 mod profile;
+mod selections;
 
 use axum::{
     Router,
@@ -49,7 +52,7 @@ struct Document;
 
 pub fn document() -> utoipa::openapi::OpenApi {
     let (_, api) = OpenApiRouter::with_openapi(Document::openapi())
-        .nest("/v1", public().merge(private()))
+        .nest("/v1", public().merge(private()).merge(uploads()))
         .split_for_parts();
     api
 }
@@ -73,11 +76,27 @@ pub fn private() -> OpenApiRouter<AppState> {
         .routes(routes!(profile::change_fact, profile::remove_fact))
         .routes(routes!(criteria::get_criteria, criteria::put_criteria))
         .routes(routes!(consents::get_consents, consents::put_consent))
+        .routes(routes!(cv::get_import))
+        .routes(routes!(cv::get_file))
+        .routes(routes!(selections::today))
+        .routes(routes!(selections::decide))
+        .routes(routes!(applications::list, applications::create))
+        .routes(routes!(applications::get, applications::change_status))
+        .routes(routes!(applications::add_version))
+        .routes(routes!(applications::approve))
+        .routes(routes!(applications::fill))
+        .routes(routes!(applications::sent))
+        .routes(routes!(applications::follow_up))
         .routes(routes!(offers::capture))
         .routes(routes!(inbound::get_alias, inbound::create_alias))
         .routes(routes!(account::request_export))
         .routes(routes!(account::get_export))
         .routes(routes!(account::delete_account))
+}
+
+/// Seule route qui accepte un fichier, donc un corps plus gros.
+pub fn uploads() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new().routes(routes!(cv::import_cv))
 }
 
 /// Appelée par le service d'e-mail entrant, jamais par l'extension.

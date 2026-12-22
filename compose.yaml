@@ -17,6 +17,11 @@ x-app: &app
     JOBLESS_FT_CLIENT_SECRET: ${JOBLESS_FT_CLIENT_SECRET:-fictif}
     JOBLESS_FT_TOKEN_URL: ${JOBLESS_FT_TOKEN_URL:-http://offres-fictives:8090/token}
     JOBLESS_FT_API_URL: ${JOBLESS_FT_API_URL:-http://offres-fictives:8090}
+    # Modèle fictif par défaut. Pour Mistral, définir la clé et l'adresse dans .env.
+    JOBLESS_MISTRAL_API_KEY: ${JOBLESS_MISTRAL_API_KEY:-fictif}
+    JOBLESS_MISTRAL_API_URL: ${JOBLESS_MISTRAL_API_URL:-http://modele-fictif:8091}
+    JOBLESS_SELECTION_EVERY_MINUTES: ${JOBLESS_SELECTION_EVERY_MINUTES:-1}
+    JOBLESS_SELECTION_FROM_HOUR: ${JOBLESS_SELECTION_FROM_HOUR:-0}
   read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
@@ -57,6 +62,12 @@ services:
     image: jobless-offres-fictives:dev
     ports: ["127.0.0.1:8090:8090"]
 
+  modele-fictif:
+    build:
+      context: .
+      target: modele-fictif
+    image: jobless-modele-fictif:dev
+
   migrate:
     <<: *app
     command: ["jobless-api", "migrate"]
@@ -76,6 +87,7 @@ services:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
       offres-fictives: { condition: service_started }
+      modele-fictif: { condition: service_started }
 
 volumes:
   postgres:

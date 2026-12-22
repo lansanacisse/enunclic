@@ -16,18 +16,21 @@ use crate::{
     Result,
     crypto::{Keyring, Slot, UserKey},
     outbox::{self, TaskKind},
+    selection::Reason,
     store,
 };
 
 const BATCH: i64 = 500;
 
-/// Contenu chiffré de `offer_matches.reasons_enc`. L'étape 3 y ajoutera les raisons du score.
+/// Contenu chiffré de `offer_matches.reasons_enc`.
 #[derive(Debug, Default, Serialize, Deserialize)]
-struct Reasons {
-    to_check: Vec<ToCheck>,
+pub struct Reasons {
+    pub to_check: Vec<ToCheck>,
+    #[serde(default)]
+    pub reasons: Vec<Reason>,
 }
 
-fn slot(user: Uuid, id: Uuid) -> Slot {
+pub(crate) fn slot(user: Uuid, id: Uuid) -> Slot {
     Slot {
         user,
         column: "offer_matches.reasons",
@@ -143,7 +146,13 @@ pub async fn run(pool: &PgPool, keyring: &Keyring, user: Uuid) -> Result<()> {
                     kept += 1;
                     (
                         None,
-                        Some(key.seal_json(slot(user, id), &Reasons { to_check })?),
+                        Some(key.seal_json(
+                            slot(user, id),
+                            &Reasons {
+                                to_check,
+                                reasons: Vec::new(),
+                            },
+                        )?),
                     )
                 }
             };
@@ -177,13 +186,15 @@ pub struct MatchSummary {
     pub url: String,
     pub rejected_by: Option<String>,
     pub to_check: Vec<ToCheck>,
+    pub score: Option<i16>,
+    pub reasons: Vec<Reason>,
     #[serde(with = "time::serde::rfc3339")]
     pub examined_at: OffsetDateTime,
 }
 
 pub async fn summaries(pool: &PgPool, key: &UserKey, user: Uuid) -> Result<Vec<MatchSummary>> {
     let rows = sqlx::query!(
-        "SELECT m.id, o.title, o.url, m.rejected_by, m.reasons_enc, m.created_at
+        "SELECT m.id, o.title, o.url, m.rejected_by, m.reasons_enc, m.score, m.created_at
          FROM offer_matches m JOIN offers o ON o.id = m.offer_id
          WHERE m.user_id = $1 ORDER BY m.id",
         user
@@ -201,6 +212,8 @@ pub async fn summaries(pool: &PgPool, key: &UserKey, user: Uuid) -> Result<Vec<M
                 url: row.url,
                 rejected_by: row.rejected_by,
                 to_check: reasons.to_check,
+                score: row.score,
+                reasons: reasons.reasons,
                 examined_at: row.created_at,
             })
         })

@@ -171,11 +171,9 @@ try {
   await capture('08-lettre');
   await click(button('Modifier'));
   const letter = await wait(By.id('lettre'));
-  await driver.executeScript(`window.trace = [];
-    for (const type of ['keydown', 'input', 'submit'])
-      document.addEventListener(type, (e) => window.trace.push(type + ':' + (e.key ?? '') + ':' + (e.ctrlKey ?? '') + ':' + document.getElementById('lettre')?.value.length), true);`);
-  await letter.sendKeys(Key.chord(Key.CONTROL, Key.END), ' (relue)');
-  step(`saisie : ${JSON.stringify(await letter.getProperty('value')).slice(-60)} ${await driver.executeScript('return window.trace.join(" ")')}`);
+  // En deux envois : Firefox garde Ctrl enfoncée jusqu'à la fin du premier.
+  await letter.sendKeys(Key.chord(Key.CONTROL, Key.END));
+  await letter.sendKeys(' (relue)');
   await click(button('Enregistrer'));
   await wait(By.xpath("//*[@class='letter'][contains(., '(relue)')]"));
   await click(button('Approuver cette lettre'));

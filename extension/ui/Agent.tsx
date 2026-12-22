@@ -20,11 +20,12 @@ import {
   setConsent,
   setIdentity,
 } from '../lib/client';
-import { type FormField, fit } from '../lib/fields';
+import { AND, type FormField, fit } from '../lib/fields';
 import type { PageOffer } from '../lib/page';
-import { type Page, fillPage, onTarget, readPage } from '../lib/tab';
+import { letterPdf, measureWith } from '../lib/pdf';
+import { type Page, allowFrame, fillPage, onTarget, readPage, showSend } from '../lib/tab';
 import { failure, highlight, label as statusLabel } from '../lib/text';
-import { ErrorNote, Field, Submit, onSubmit, onSubmitText, useAction } from './kit';
+import { Choices, ErrorNote, Field, Submit, onSubmit, onSubmitText, useAction } from './kit';
 
 /** Candidature en cours, gardée pour la session du navigateur : seulement son identifiant. */
 const CURRENT = 'current';
@@ -130,14 +131,14 @@ export function AgentView(props: { profile: Profile; consents: Consent[]; onChan
           ? { links: [...(profile.identity.links ?? []), /^https?:/.test(text) ? text.replace(/^http:/, 'https:') : `https://${text}`] }
           : { [ask.identity]: text });
         await onChanged();
-      } else if (ask.private) {
+      } else if (ask.private || ask.local) {
         setLocal((all) => ({ ...all, [ask.label]: text }));
       } else {
         setApplication(await giveAnswer(application.id, ask.label, text));
         // Une ancienne réponse gardée ici ne doit pas masquer la nouvelle.
         if (remember) await saveAnswer(ask.label, text);
       }
-      setSaid((all) => [...all, { question: ask.label, answer: ask.private ? 'Réponse gardée ici, non enregistrée' : text }]);
+      setSaid((all) => [...all, { question: ask.label, answer: ask.private ? 'Réponse gardée ici, non enregistrée' : text.split(AND).join(', ') }]);
     });
   };
   const skip = () => {
@@ -150,11 +151,14 @@ export function AgentView(props: { profile: Profile; consents: Consent[]; onChan
     if (!application || !version || page?.state !== 'read') return;
     if (application.status !== 'approved') setApplication(await approve(application.id, version.id, confirmed));
     const data = await getFill(application.id);
-    const name = `CV ${data.identity.first_name ?? ''} ${data.identity.last_name ?? ''}`.trim();
-    const cv = data.cv_available && fields.some((f) => f.kind === 'cv' && !f.filled)
-      ? { base64: await getCvFile(), name: `${name}.pdf` } : null;
-    const { items, todo } = filling(fields, data, local, cv);
-    const result = await fillPage(page.tab, page.scan.token, items);
+    const name = [data.identity.first_name, data.identity.last_name].filter(Boolean).join(' ');
+    const wants = (kind: string) => fields.some((f) => f.kind === kind && !f.filled);
+    const { items, todo } = filling(fields, data, local, {
+      cv: data.cv_available && wants('cv') ? { base64: await getCvFile(), name: `CV ${name}.pdf` } : null,
+      letter: wants('letter_file')
+        ? { base64: letterPdf(data.letter, measureWith(document.createElement('canvas'))), name: `Lettre ${name}.pdf` } : null,
+    });
+    const result = await fillPage(page, items);
     if (result.stale) setStale(true);
     else setReport({ done: result.done.length, todo: afterFill(fields, items, todo, result) });
   });
@@ -205,10 +209,10 @@ export function AgentView(props: { profile: Profile; consents: Consent[]; onChan
           {ask && <Question key={ask.label} ask={ask} busy={busy} left={asks.length} onReply={reply} onSkip={skip} />}
           {ready && !newForm && !ask && !report && (
             <Confirm key={version.id} {...{ version, fields, local, page, busy, stale }} approved={application.status === 'approved'}
-              onFill={fillIn} onApprove={(confirmed) => run(async () => setApplication(await approve(application.id, version.id, confirmed)))}
+              onRead={() => void read()} onFill={fillIn} onApprove={(confirmed) => run(async () => setApplication(await approve(application.id, version.id, confirmed)))}
               onAnswer={(question, answer) => run(async () => setApplication(await giveAnswer(application.id, question, answer)))} />
           )}
-          {report && <Report {...report} />}
+          {report && <Report {...report} onShow={page.state === 'read' ? () => showSend(page) : undefined} />}
           {ready && !ask && (report || (application.status === 'approved' && !form)) && (
             <div class="row">
               <button type="button" class="primary" disabled={busy} onClick={() => run(async () => setApplication(await markSent(application.id)))}>Je l’ai envoyée</button>
@@ -279,9 +283,11 @@ function Start(props: {
       <Says>
         {page.state === 'closed' ? (
           <>
-            <p>Les conditions {/^[aeiouh]/i.test(page.site) && page.site !== 'HelloWork' ? 'd’' : 'de '}{page.site} ne me permettent pas de lire ses pages ni de les remplir.</p>
+            <p>{page.site} interdit les extensions qui agissent sur ses pages, et pourrait suspendre votre compte.</p>
             <p>Copiez l’annonce et collez-la ci-dessous. Je prépare la lettre, vous la recopiez. Si « Postuler » vous mène au site de l’entreprise, cliquez là-bas sur mon icône et je remplirai le formulaire.</p>
           </>
+        ) : page.state === 'read' && page.site ? (
+          <p>{page.site} n’autorise pas la copie de ses annonces. Collez celle-ci ci-dessous, je m’occupe du formulaire.</p>
         ) : page.state === 'read' ? (
           <p>Je n’ai pas reconnu d’annonce sur cette page. Vous pouvez la coller ici.</p>
         ) : (
@@ -291,8 +297,9 @@ function Start(props: {
           </>
         )}
       </Says>
+      {form.length > 0 && <Says done>{formSentence(form)}</Says>}
       {paste || page.state !== 'none' ? (
-        <OfferForm pasted url={url} busy={busy} offer={{ title: '', company: '', location: '', description: '' }}
+        <OfferForm key={`coller ${url}`} pasted url={url} busy={busy} offer={{ title: '', company: '', location: '', description: '' }}
           onSave={(next, link) => props.onStart(next, link, true)}>{consent}</OfferForm>
       ) : (
         <button type="button" onClick={() => setPaste(true)}>Coller une annonce</button>
@@ -352,11 +359,12 @@ function Question(props: { ask: Ask; busy: boolean; left: number; onReply: (text
   const [text, setText] = useState(ask.refused ?? '');
   const [remember, setRemember] = useState(ask.control !== 'long');
   const [wrong, setWrong] = useState(false);
-  const canRemember = !ask.private && !ask.identity;
+  const canRemember = !ask.private && !ask.identity && !ask.local;
   const send = (value: string) => {
     if (fit({ control: ask.control, options: ask.options, max: null }, value) === null) setWrong(true);
     else props.onReply(value.trim(), canRemember && remember);
   };
+  const [picked, setPicked] = useState<string[]>([]);
   const buttons = ask.control === 'choice' && ask.options.length <= 8;
   return (
     <div class="ask">
@@ -366,7 +374,12 @@ function Question(props: { ask: Ask; busy: boolean; left: number; onReply: (text
         {ask.identity && <p class="hint">Je la garderai dans votre profil.</p>}
         {ask.refused && <p class="hint">Ma réponse ne convient pas à cette case, pouvez-vous la corriger ?</p>}
       </Says>
-      {buttons ? (
+      {ask.control === 'many' ? (
+        <form onSubmit={onSubmit(() => send(picked.join(AND)))}>
+          <Choices legend="Plusieurs réponses possibles" options={ask.options.map((o) => [o, o] as const)} value={picked} onValue={setPicked} />
+          <Submit busy={busy}>Répondre</Submit>
+        </form>
+      ) : buttons ? (
         <div class="row">
           {ask.options.map((option) => <button key={option} type="button" disabled={busy} onClick={() => send(option)}>{option}</button>)}
         </div>
@@ -412,6 +425,7 @@ function Confirm(props: {
   onFill: (confirmed: boolean) => void;
   onApprove: (confirmed: boolean) => void;
   onAnswer: (question: string, answer: string | null) => void;
+  onRead: () => void;
 }) {
   const { version, fields, busy } = props;
   const [checked, setChecked] = useState(false);
@@ -459,7 +473,7 @@ function Confirm(props: {
         <>
           <Says>
             {props.page.state === 'read' && props.page.scan.frame ? (
-              <p>Le formulaire semble venir d’un autre site, affiché dans cette page. <a href={props.page.scan.frame} target="_blank" rel="noreferrer">Ouvrez-le dans un onglet</a>, puis cliquez sur mon icône.</p>
+              <FrameAccess url={props.page.scan.frame} onAllowed={props.onRead} />
             ) : (
               <p>Ouvrez le formulaire de candidature, souvent avec le bouton « Postuler », puis cliquez sur mon icône. Je le remplirai.</p>
             )}
@@ -489,8 +503,19 @@ function EditAnswer(props: { value: string; options: string[]; busy: boolean; on
   );
 }
 
-function Report({ done, todo }: { done: number; todo: Todo[] }) {
+/** Beaucoup d'entreprises affichent le formulaire de leur logiciel de recrutement dans leur page. */
+function FrameAccess({ url, onAllowed }: { url: string; onAllowed: () => void }) {
+  return (
+    <>
+      <p>Le formulaire vient d’un autre site, <strong>{new URL(url).hostname}</strong>, affiché dans cette page. Votre navigateur va vous demander si je peux y accéder.</p>
+      <button type="button" class="primary" onClick={() => void allowFrame(url).then((ok) => ok && onAllowed())}>Accéder au formulaire</button>
+    </>
+  );
+}
+
+function Report({ done, todo, onShow }: { done: number; todo: Todo[]; onShow?: () => Promise<boolean> }) {
   const [copied, setCopied] = useState('');
+  const [lost, setLost] = useState(false);
   return (
     <Says done>
       <p><strong>{done > 1 ? `J’ai rempli ${done} cases` : done ? 'J’ai rempli une case' : 'Je n’ai rien pu remplir'}</strong>{done > 0 && ', entourées en orange dans la page'}.</p>
@@ -511,7 +536,9 @@ function Report({ done, todo }: { done: number; todo: Todo[] }) {
           </ul>
         </>
       )}
-      <p>Relisez la page, puis cliquez vous-même sur le bouton d’envoi du site.</p>
+      <p>Relisez la page, puis envoyez votre candidature. S’il y a une étape suivante, passez-y et cliquez sur « Relire la page ».</p>
+      {onShow && <button type="button" class="wide" onClick={() => void onShow().then((found) => setLost(!found))}>M’amener au bouton d’envoi</button>}
+      {lost && <p class="hint">Je ne trouve pas ce bouton, il est sans doute en bas de la page.</p>}
     </Says>
   );
 }

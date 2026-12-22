@@ -9,7 +9,7 @@ import { resolve } from 'node:path';
 import { Builder, By, Key, until } from 'selenium-webdriver';
 import * as chrome from 'selenium-webdriver/chrome.js';
 import * as firefox from 'selenium-webdriver/firefox.js';
-import { HOST, PORT, openSite } from './site.mjs';
+import { ATS, HOST, HOSTS, PORT, openSite } from './site.mjs';
 
 const browser = process.env.BROWSER ?? 'firefox';
 const mail = process.env.MAIL_URL ?? 'http://localhost:8025';
@@ -24,7 +24,7 @@ async function open() {
     const path = resolve(root, '.output/chrome-mv3');
     const options = new chrome.Options().addArguments(
       '--no-sandbox', '--lang=fr', '--no-first-run', '--no-proxy-server', `--load-extension=${path}`,
-      `--host-resolver-rules=MAP ${HOST} 127.0.0.1, MAP www.apec.fr 127.0.0.1`,
+      `--host-resolver-rules=${HOSTS.map((host) => `MAP ${host} 127.0.0.1`).join(', ')}`,
     );
     options.setAcceptInsecureCerts(true);
     if (process.env.CHROME_BINARY) options.setChromeBinaryPath(process.env.CHROME_BINARY);
@@ -38,7 +38,9 @@ async function open() {
   const options = new firefox.Options()
     .addArguments('-headless')
     .setPreference('extensions.webextensions.uuids', JSON.stringify({ 'enunclic@lansanacisse.github.io': uuid }))
-    .setPreference('network.dns.localDomains', `${HOST},www.apec.fr`)
+    .setPreference('network.dns.localDomains', HOSTS.join(','))
+    // Accorde sans fenêtre l'accès demandé au cadre du formulaire.
+    .setPreference('extensions.webextOptionalPermissionPrompts', false)
     .setPreference('network.proxy.type', 0)
     .setPreference('intl.accept_languages', 'fr');
   options.setAcceptInsecureCerts(true);
@@ -185,13 +187,24 @@ try {
   // Un site qui l'interdit : rien n'est lu, l'annonce se colle.
   await driver.switchTo().newWindow('tab');
   const job = await driver.getWindowHandle();
-  await driver.get(`https://www.apec.fr:${PORT}/offre-fermee`);
+  await driver.get(`https://www.linkedin.com:${PORT}/offre`);
   await clickIcon();
   screen('07-panneau');
   await driver.switchTo().window(agent);
-  await wait(says('Les conditions d’Apec'));
+  await wait(says('LinkedIn interdit les extensions'));
   await capture('07-site-ferme');
-  step('un site fermé n’est pas lu');
+  step('LinkedIn n’est pas lu');
+
+  // Annonce à coller, mais formulaire reconnu.
+  await driver.switchTo().window(job);
+  await driver.get(`https://www.apec.fr:${PORT}/postuler`);
+  await clickIcon();
+  await driver.switchTo().window(agent);
+  await wait(says('Apec n’autorise pas la copie'));
+  await wait(says('Formulaire trouvé, 15 cases'));
+  if (!(await (await field('Lien de l’annonce')).getAttribute('value')).includes('apec.fr')) throw new Error('lien d’une autre page');
+  await capture('07-apec');
+  step('sur Apec, le formulaire est reconnu et l’annonce n’est pas lue');
 
   await driver.switchTo().window(job);
   await driver.get(`https://${HOST}:${PORT}/offre?utm_source=essai`);
@@ -212,7 +225,7 @@ try {
   await wait(By.id('candidature'));
   await clickIcon();
   await driver.switchTo().window(agent);
-  await wait(says('Formulaire trouvé, 12 cases'));
+  await wait(says('Formulaire trouvé, 15 cases'));
   await wait(says('Téléphone'), 30_000);
   await capture('10-question');
   await answer('Téléphone', '06 12 34 56 78');
@@ -224,6 +237,13 @@ try {
   await wait(says('Êtes-vous en situation de handicap'));
   await capture('11-question-privee');
   await click(button('Non'));
+  await wait(says('Quels logiciels utilisez-vous'));
+  await click(By.xpath("//*[contains(@class,'ask')]//label[contains(., 'Power BI')]"));
+  await click(By.xpath("//*[contains(@class,'ask')]//label[contains(., 'Sage')]"));
+  await capture('11-choix-multiple');
+  await click(button('Répondre'));
+  await wait(says('politique de confidentialité'));
+  await click(button('Oui, coche-la'));
   step('questions posées une à une');
 
   await wait(button('Remplir la page'));
@@ -234,20 +254,29 @@ try {
   await wait(By.xpath("//*[@class='letter'][contains(., 'Insiste sur le management')]"), 60_000);
   step('lettre réécrite sur demande');
   await click(button('Remplir la page'));
-  await wait(says('J’ai rempli 10 cases'), 30_000);
+  await wait(says('J’ai rempli 14 cases'), 30_000);
   await capture('13-rempli');
 
   await driver.switchTo().window(job);
   const seen = await driver.executeScript(`const v = (id) => document.getElementById(id).value;
     return { prenom: v('p'), nom: v('n'), mail: v('e'), tel: v('t'), piege: v('site'), cv: document.getElementById('cv').files[0]?.name,
       taille: document.getElementById('cv').files[0]?.size, lettre: v('l').includes('management'), preavis: v('pr'), salaire: v('s'), erp: v('erp'),
-      management: v('m'), handicap: document.querySelector('[name=h]:checked')?.value, accord: document.getElementById('ok').checked, envois: window.envois }`);
+      management: v('m'), handicap: document.querySelector('[name=h]:checked')?.value, accord: document.getElementById('ok').checked, anglais: document.getElementById('menu').textContent,
+      logiciels: [...document.querySelectorAll('[name=logiciels]:checked')].map((c) => c.value).join(), fichierLettre: document.getElementById('lf').files[0]?.name, envois: window.envois }`);
   const expected = { prenom: 'Camille', nom: 'Exemple', mail: 'deja@exemple.fr', tel: '06 12 34 56 78', piege: '', cv: 'CV Camille Exemple.pdf',
-    taille: statSync(cvPath).size, lettre: true, preavis: '3', salaire: '62000', erp: 'Sage X3', management: 'a', handicap: '0', accord: false, envois: 0 };
+    taille: statSync(cvPath).size, lettre: true, preavis: '3', salaire: '62000', erp: 'Sage X3', management: 'a', handicap: '0', accord: true, anglais: 'Courant (C1)',
+    logiciels: '1,2', fichierLettre: 'Lettre Camille Exemple.pdf', envois: 0 };
   for (const [key, value] of Object.entries(expected)) {
     if (seen[key] !== value) throw new Error(`page mal remplie, ${key} : ${JSON.stringify(seen[key])} au lieu de ${JSON.stringify(value)}`);
   }
   await capture('14-page-remplie');
+  await driver.switchTo().window(agent);
+  await click(button('M’amener au bouton d’envoi'));
+  await driver.sleep(800);
+  await driver.switchTo().window(job);
+  if (!(await driver.executeScript("return document.querySelector('#candidature > button').style.outline !== '' && window.envois === 0"))) {
+    throw new Error('bouton d’envoi non montré, ou formulaire parti tout seul');
+  }
   step('page remplie comme prévu, rien d’envoyé');
 
   // Page rechargée : l'agent le voit au lieu de remplir au hasard.
@@ -265,6 +294,23 @@ try {
   await wait(says('Candidature notée comme « Envoyée »'));
   await capture('15-envoyee');
   step('candidature déclarée envoyée');
+
+  // Le formulaire d'un logiciel de recrutement, affiché dans la page de l'entreprise.
+  await driver.switchTo().window(job);
+  await driver.get(`https://${HOST}:${PORT}/integre`);
+  await clickIcon();
+  await driver.switchTo().window(agent);
+  await click(button('Nouvelle offre'));
+  await click(button('Préparer ma candidature'));
+  await wait(says(ATS), 60_000);
+  await capture('15-cadre');
+  if (browser === 'firefox') {
+    await click(button('Accéder au formulaire'));
+    await wait(says('Formulaire trouvé, 15 cases'));
+    // Préavis, salaire et téléphone sont déjà connus.
+    await wait(says('situation de handicap'), 30_000);
+    step('formulaire intégré dans un cadre reconnu, réponses retenues reprises');
+  }
 
   // La session survit à la fermeture du panneau.
   await visit('page.html');

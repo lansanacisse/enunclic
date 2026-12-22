@@ -56,7 +56,7 @@ pub fn parse(raw: &str) -> Option<OfferUrl> {
     })
 }
 
-/// Sites dont les conditions interdisent les outils automatisés ou la copie des annonces.
+/// Sites dont les annonces ne doivent pas être copiées, le formulaire restant possible à remplir.
 /// L'extension tient la même liste, dans `lib/sites.ts`.
 const CLOSED: [&str; 6] = [
     "apec.fr",

@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO profile_facts (id, user_id, parent_id, kind, content_enc, position, confirmed_at)\n         VALUES ($1, $2, $3, $4, $5, $6, now())",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Bytea",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e3189e24a09dc990029cf3e838e1b3aed4f732e041c1796aa86bc44706dae3c4"
+}

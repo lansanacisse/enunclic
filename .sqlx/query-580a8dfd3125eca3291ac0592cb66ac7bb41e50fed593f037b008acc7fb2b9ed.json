@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT ON (purpose) purpose, granted, text_version, created_at\n         FROM consents WHERE user_id = $1 ORDER BY purpose, created_at DESC, id DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "purpose",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "consents",
+            "name": "purpose"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "granted",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "consents",
+            "name": "granted"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "text_version",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "consents",
+            "name": "text_version"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "consents",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "580a8dfd3125eca3291ac0592cb66ac7bb41e50fed593f037b008acc7fb2b9ed"
+}

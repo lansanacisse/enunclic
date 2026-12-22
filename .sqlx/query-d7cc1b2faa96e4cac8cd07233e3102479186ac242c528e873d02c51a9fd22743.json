@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT insee_code, label, lat, lon, radius_km FROM search_locations\n         WHERE user_id = $1 ORDER BY id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "insee_code",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "search_locations",
+            "name": "insee_code"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "label",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "search_locations",
+            "name": "label"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "lat",
+        "type_info": "Float8",
+        "origin": {
+          "Table": {
+            "table": "search_locations",
+            "name": "lat"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "lon",
+        "type_info": "Float8",
+        "origin": {
+          "Table": {
+            "table": "search_locations",
+            "name": "lon"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "radius_km",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "search_locations",
+            "name": "radius_km"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "d7cc1b2faa96e4cac8cd07233e3102479186ac242c528e873d02c51a9fd22743"
+}

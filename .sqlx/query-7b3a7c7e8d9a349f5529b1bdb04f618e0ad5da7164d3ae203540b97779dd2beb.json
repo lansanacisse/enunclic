@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE candidate_profiles SET identity_enc = $2 WHERE user_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7b3a7c7e8d9a349f5529b1bdb04f618e0ad5da7164d3ae203540b97779dd2beb"
+}

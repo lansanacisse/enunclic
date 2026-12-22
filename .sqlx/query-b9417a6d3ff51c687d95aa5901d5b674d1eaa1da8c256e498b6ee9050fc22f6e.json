@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE profile_facts\n         SET content_enc = $3, position = $4,\n             confirmed_at = CASE WHEN $5 THEN COALESCE(confirmed_at, now()) ELSE confirmed_at END\n         WHERE user_id = $1 AND id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Bytea",
+        "Int4",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b9417a6d3ff51c687d95aa5901d5b674d1eaa1da8c256e498b6ee9050fc22f6e"
+}

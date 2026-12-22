@@ -1,0 +1,62 @@
+[workspace]
+resolver = "3"
+members = ["crates/domain", "crates/infra", "crates/api", "crates/worker"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.94"
+publish = false
+
+[workspace.dependencies]
+jobless-domain = { path = "crates/domain" }
+jobless-infra = { path = "crates/infra" }
+anyhow = "1.0.105"
+apalis = "1.5.0"
+apalis-core = "1.5.0"
+apalis-redis = "1.5.0"
+argon2 = { version = "0.6.0", features = ["getrandom"] }
+axum = "0.8.9"
+base64 = "0.22.1"
+chacha20poly1305 = "0.11.0"
+config = { version = "0.15.27", default-features = false }
+garde = { version = "0.23.0", features = ["derive"] }
+getrandom = "0.4.4"
+governor = "0.10.4"
+hmac = "0.13.0"
+jsonwebtoken = { version = "12.0.0", features = ["rust_crypto"] }
+lettre = { version = "0.11.26", default-features = false, features = ["tokio1-rustls", "ring", "webpki-roots", "smtp-transport", "builder"] }
+proptest = "1.12.0"
+reqwest = { version = "0.13.5", features = ["json"] }
+secrecy = { version = "0.10.3", features = ["serde"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-webpki", "postgres", "uuid", "time", "macros", "migrate"] }
+thiserror = "2.0.21"
+time = { version = "0.3.55", features = ["serde", "formatting", "parsing"] }
+tokio = { version = "1.55.0", features = ["macros", "rt-multi-thread", "signal", "sync", "time", "net"] }
+tower-http = { version = "0.7.1", features = ["limit", "set-header", "timeout"] }
+tower_governor = "0.8.0"
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", features = ["json", "env-filter"] }
+utoipa = { version = "6.0.0", features = ["axum_extras", "uuid", "time"] }
+utoipa-axum = "0.3.0"
+uuid = { version = "1.29.3", features = ["v7", "v8", "serde"] }
+zeroize = "1.9.2"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+dbg_macro = "deny"
+print_stderr = "deny"
+
+# Argon2 est trop lent sans optimisation pour des tests confortables.
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3

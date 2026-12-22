@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE one_time_tokens SET used_at = now()\n         WHERE token_hash = $1 AND user_id = $2 AND purpose = $3\n           AND used_at IS NULL AND expires_at > now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0402aae6be950b323b6f7984da3bbdb8d53a17a2795d8e31e97cd37b5f96800a"
+}

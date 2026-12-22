@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE refresh_tokens SET revoked_at = now()\n         WHERE revoked_at IS NULL AND family_id =\n           (SELECT family_id FROM refresh_tokens WHERE token_hash = $1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b985e1af4d91393388daf0daa6a775ff9a61979462077e8c299836ced4739012"
+}

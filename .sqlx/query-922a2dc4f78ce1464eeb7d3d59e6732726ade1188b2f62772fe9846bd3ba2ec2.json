@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE search_criteria\n         SET job_titles = $2, contract_types = $3::text[]::contract_type[],\n             remote_modes = $4::text[]::remote_mode[], excluded_sectors = $5,\n             private_enc = $6, paused = $7, version = version + 1, updated_at = now()\n         WHERE user_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "Bytea",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "922a2dc4f78ce1464eeb7d3d59e6732726ade1188b2f62772fe9846bd3ba2ec2"
+}

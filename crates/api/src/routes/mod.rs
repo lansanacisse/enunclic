@@ -1,0 +1,86 @@
+mod account;
+mod auth;
+mod consents;
+mod criteria;
+mod profile;
+
+use axum::{Router, extract::State, http::StatusCode, routing::get};
+use utoipa::{
+    Modify, OpenApi,
+    openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme},
+};
+use utoipa_axum::{router::OpenApiRouter, routes};
+
+use crate::AppState;
+
+struct BearerScheme;
+
+impl Modify for BearerScheme {
+    fn modify(&self, openapi: &mut utoipa::openapi::OpenApi) {
+        openapi
+            .components
+            .get_or_insert_default()
+            .add_security_scheme(
+                "bearer",
+                SecurityScheme::Http(
+                    HttpBuilder::new()
+                        .scheme(HttpAuthScheme::Bearer)
+                        .bearer_format("JWT")
+                        .build(),
+                ),
+            );
+    }
+}
+
+#[derive(OpenApi)]
+#[openapi(
+    info(title = "Jobless", description = "API de l'extension Jobless. Erreurs au format RFC 9457."),
+    modifiers(&BearerScheme),
+    components(schemas(crate::error::Problem))
+)]
+struct Document;
+
+pub fn document() -> utoipa::openapi::OpenApi {
+    let (_, api) = OpenApiRouter::with_openapi(Document::openapi())
+        .nest("/v1", public().merge(private()))
+        .split_for_parts();
+    api
+}
+
+/// Routes sans session, les plus exposées aux essais répétés.
+pub fn public() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(auth::register))
+        .routes(routes!(auth::verify_email))
+        .routes(routes!(auth::login))
+        .routes(routes!(auth::refresh))
+        .routes(routes!(auth::logout))
+        .routes(routes!(auth::forgot_password))
+        .routes(routes!(auth::reset_password))
+}
+
+pub fn private() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(profile::get_profile, profile::patch_profile))
+        .routes(routes!(profile::add_fact))
+        .routes(routes!(profile::change_fact, profile::remove_fact))
+        .routes(routes!(criteria::get_criteria, criteria::put_criteria))
+        .routes(routes!(consents::get_consents, consents::put_consent))
+        .routes(routes!(account::request_export))
+        .routes(routes!(account::get_export))
+        .routes(routes!(account::delete_account))
+}
+
+/// Hors de la documentation : réservé à l'hébergeur.
+pub fn health() -> Router<AppState> {
+    Router::new()
+        .route("/health/live", get(|| async { StatusCode::NO_CONTENT }))
+        .route("/health/ready", get(ready))
+}
+
+async fn ready(State(app): State<AppState>) -> StatusCode {
+    match sqlx::query("SELECT 1").execute(&app.pool).await {
+        Ok(_) => StatusCode::NO_CONTENT,
+        Err(_) => StatusCode::SERVICE_UNAVAILABLE,
+    }
+}

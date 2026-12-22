@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO search_locations (id, user_id, insee_code, label, lat, lon, radius_km)\n             VALUES ($1, $2, $3, $4, $5, $6, $7)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Float8",
+        "Float8",
+        "Int2"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d81ab93733343b73f43debcc0a9dc4a1ef1b30361ae6b93322fa80ba2328c143"
+}

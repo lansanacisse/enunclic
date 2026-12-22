@@ -1,0 +1,66 @@
+# Développement local uniquement.
+x-app: &app
+  build: .
+  image: jobless-backend:dev
+  env_file: .env
+  environment:
+    JOBLESS_DATABASE_URL: postgres://jobless:${POSTGRES_PASSWORD}@postgres:5432/jobless
+    JOBLESS_REDIS_URL: redis://redis:6379
+    JOBLESS_SMTP_URL: smtp://mailpit:1025
+    JOBLESS_MAIL_FROM: Jobless <bonjour@jobless.localhost>
+    JOBLESS_HTTP_ADDR: 0.0.0.0:8080
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: jobless
+      POSTGRES_DB: jobless
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["postgres:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jobless -h 127.0.0.1"]
+      interval: 2s
+      retries: 30
+
+  redis:
+    image: redis:7
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["127.0.0.1:6379:6379"]
+    volumes: ["redis:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      retries: 30
+
+  # Reçoit les e-mails de test : http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["127.0.0.1:8025:8025"]
+
+  migrate:
+    <<: *app
+    command: ["jobless-api", "migrate"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *app
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  worker:
+    <<: *app
+    command: ["jobless-worker"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+volumes:
+  postgres:
+  redis:

@@ -10,12 +10,15 @@ export type Kind =
   | 'linkedin'
   | 'cv'
   | 'letter'
+  | 'letter_file'
   /** Réponse à préparer ou à demander. */
   | 'question'
-  /** Laissée à l'utilisateur : case à cocher, fichier inconnu. */
+  /** Case à cocher, par exemple des conditions : cochée seulement sur un oui de l'utilisateur. */
+  | 'agree'
+  /** Laissée à l'utilisateur : fichier inconnu. */
   | 'manual';
 
-export type Control = 'text' | 'long' | 'number' | 'date' | 'choice' | 'file' | 'box';
+export type Control = 'text' | 'long' | 'number' | 'date' | 'choice' | 'many' | 'file' | 'box';
 
 export interface FormField {
   id: number;
@@ -73,8 +76,8 @@ const CV = /\b(cv|resume|curriculum)\b/;
 export function classify({ label, name, autocomplete, type, control }: Clues): Kind {
   const texts = [plain(label), plain(name.replace(/([a-z])([A-Z])/g, '$1 $2'))].filter(Boolean);
   const matches = (rule: RegExp) => texts.some((text) => rule.test(text));
-  if (control === 'box') return 'manual';
-  if (control === 'file') return matches(CV) && !matches(LETTER) ? 'cv' : 'manual';
+  if (control === 'box') return 'agree';
+  if (control === 'file') return matches(LETTER) ? 'letter_file' : matches(CV) ? 'cv' : 'manual';
   if (control === 'long') return matches(LETTER) || matches(LETTER_FIELD) ? 'letter' : 'question';
   if (control !== 'text') return 'question';
   const known = AUTOCOMPLETE[autocomplete.trim().split(/\s+/).pop() ?? ''];
@@ -88,6 +91,9 @@ export function classify({ label, name, autocomplete, type, control }: Clues): K
 
 const MONTHS_FIRST = /^(\d{4})-(\d{2})-(\d{2})$/;
 const DAY_FIRST = /^(\d{1,2})[/. -](\d{1,2})[/. -](\d{4})$/;
+
+/** Sépare les réponses d'un choix multiple. */
+export const AND = '\n';
 
 /** Met une réponse au format de la case. `null` si elle n'y entre pas. */
 export function fit(field: Pick<FormField, 'control' | 'options' | 'max'>, answer: string): string | null {
@@ -110,6 +116,10 @@ export function fit(field: Pick<FormField, 'control' | 'options' | 'max'>, answe
       const [, day = '', month = '', year = ''] = DAY_FIRST.exec(text) ?? [];
       if (!year || Number(month) > 12 || Number(day) > 31) return null;
       return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+    }
+    case 'many': {
+      const picked = text.split(AND);
+      return picked.every((item) => field.options.includes(item)) ? text : null;
     }
     case 'file':
     case 'box':

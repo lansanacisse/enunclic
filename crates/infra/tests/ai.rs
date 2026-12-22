@@ -662,6 +662,7 @@ async fn a_form_found_later_completes_the_application(pool: PgPool) {
         question("Quel ERP maîtrisez-vous ?", &[]),
         question("Niveau de management", &["Équipe", "Projet"]),
         question("Un choix hors liste", &["Oui", "Non"]),
+        question("Niveau d'anglais", &["Courant (C1)", "Débutant"]),
     ];
     assert_eq!(
         applications::add_questions(&pool, key, user, id, form.clone())
@@ -682,7 +683,19 @@ async fn a_form_found_later_completes_the_application(pool: PgPool) {
         .collect();
     assert_eq!(
         answers,
-        [Some("Trois mois"), None, None, None, Some("Équipe"), None]
+        [
+            Some("Trois mois"),
+            None,
+            None,
+            None,
+            Some("Équipe"),
+            None,
+            Some("Courant (C1)")
+        ]
+    );
+    assert!(
+        now.versions[0].findings.is_empty(),
+        "le niveau de langue du profil justifie la réponse"
     );
     assert!(now.versions[0].answers[2].private);
     assert_eq!(

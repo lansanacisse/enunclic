@@ -1,6 +1,6 @@
 /** Ce que l'agent sait et ce qu'il lui manque. Sans interface ni réseau : tout se teste. */
 import type { Answer, FillData, Identity, Question } from './client';
-import { type Control, type FormField, fit, plain } from './fields';
+import { type Control, type FormField, fit } from './fields';
 import type { Filled, Filling } from './page';
 
 /** Au-delà, la liste reste dans la page : « pays » n'a pas à partir au serveur. */
@@ -10,7 +10,7 @@ const MAX_OPTIONS = 60;
 export function questionsOf(fields: FormField[]): Question[] {
   const found = new Map<string, Question>();
   for (const field of fields) {
-    if (field.kind !== 'question' || field.filled || found.has(field.label)) continue;
+    if (field.kind !== 'question' || field.control === 'many' || field.filled || found.has(field.label)) continue;
     found.set(field.label, {
       label: field.label,
       options: field.options.length <= MAX_OPTIONS ? [...new Set(field.options.filter(Boolean))] : [],
@@ -18,6 +18,9 @@ export function questionsOf(fields: FormField[]): Question[] {
   }
   return [...found.values()].slice(0, 40);
 }
+
+export const YES = 'Oui, coche-la';
+export const NO = 'Non, laisse-la vide';
 
 export interface Ask {
   label: string;
@@ -28,6 +31,8 @@ export interface Ask {
   private: boolean;
   /** Va dans le profil plutôt que dans la candidature. */
   identity: 'phone' | 'city' | 'linkedin' | null;
+  /** Case à cocher ou choix multiple : la réponse reste dans le panneau. */
+  local: boolean;
   /** Réponse connue, mais qui n'entre pas dans la case. */
   refused: string | null;
 }
@@ -50,8 +55,12 @@ export function missing(fields: FormField[], known: Known): Ask[] {
     const { kind, label, control, options, required } = field;
     if (field.filled || known.skipped.includes(label) || seen.has(label)) continue;
     seen.add(label);
-    const ask = { label, control, options, required, private: false, identity: null, refused: null };
-    if (kind === 'phone' || kind === 'city' || kind === 'linkedin') {
+    const ask = { label, control, options, required, private: false, identity: null, local: false, refused: null };
+    if (kind === 'agree') {
+      if (!known.local[label]) asks.push({ ...ask, control: 'choice', options: [YES, NO], local: true });
+    } else if (control === 'many') {
+      if (!known.local[label]) asks.push({ ...ask, local: true });
+    } else if (kind === 'phone' || kind === 'city' || kind === 'linkedin') {
       const value = kind === 'linkedin' ? linkedin(known.identity) : known.identity[kind];
       if (!value) asks.push({ ...ask, identity: kind });
     } else if (kind === 'question') {
@@ -76,7 +85,7 @@ export function filling(
   fields: FormField[],
   data: Pick<FillData, 'identity' | 'email' | 'letter' | 'answers'>,
   local: Record<string, string>,
-  cv: { base64: string; name: string } | null,
+  files: { cv: Filling['file'] | null; letter: Filling['file'] | null },
 ): { items: Filling[]; todo: Todo[] } {
   const items: Filling[] = [];
   const todo: Todo[] = [];
@@ -85,20 +94,21 @@ export function filling(
     const { id, label, kind } = field;
     if (field.filled) continue;
     if (kind === 'manual') {
-      const box = field.control === 'box';
-      todo.push({
-        label,
-        text: !box && /lettre|letter/.test(plain(label)) ? data.letter : null,
-        why: box ? 'case à cocher vous-même' : 'fichier à joindre vous-même',
-      });
+      todo.push({ label, text: null, why: 'fichier à joindre vous-même' });
       continue;
     }
-    if (kind === 'cv') {
-      if (cv) items.push({ id, file: cv });
-      else todo.push({ label, text: null, why: 'CV à joindre vous-même' });
+    if (kind === 'agree') {
+      if (local[label] === YES) items.push({ id, value: YES });
+      else todo.push({ label, text: null, why: field.required ? 'case obligatoire, non cochée' : 'case non cochée' });
       continue;
     }
-    const values: Record<Exclude<typeof kind, 'cv' | 'manual'>, string | null | undefined> = {
+    if (kind === 'cv' || kind === 'letter_file') {
+      const file = kind === 'cv' ? files.cv : files.letter;
+      if (file) items.push({ id, file });
+      else todo.push({ label, text: null, why: 'fichier à joindre vous-même' });
+      continue;
+    }
+    const values: Record<Exclude<typeof kind, 'cv' | 'letter_file' | 'agree' | 'manual'>, string | null | undefined> = {
       first_name: identity.first_name,
       last_name: identity.last_name,
       full_name: [identity.first_name, identity.last_name].filter(Boolean).join(' '),

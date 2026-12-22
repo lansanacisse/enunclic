@@ -87,7 +87,13 @@ impl Person {
         let mut text = self
             .facts
             .iter()
-            .map(|fact| fact.content.text())
+            .map(|fact| match &fact.content {
+                FactContent::Language { name, level } => {
+                    let level = json!(level);
+                    format!("{name} {}", level.as_str().unwrap_or_default())
+                }
+                content => content.text(),
+            })
             .collect::<Vec<_>>();
         let identity = &self.identity;
         text.extend(

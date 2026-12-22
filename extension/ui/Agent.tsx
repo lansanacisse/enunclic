@@ -24,7 +24,7 @@ import { type FormField, fit } from '../lib/fields';
 import type { PageOffer } from '../lib/page';
 import { type Page, fillPage, onTarget, readPage } from '../lib/tab';
 import { failure, highlight, label as statusLabel } from '../lib/text';
-import { ErrorNote, Field, Submit, onSubmit, useAction } from './kit';
+import { ErrorNote, Field, Submit, onSubmit, onSubmitText, useAction } from './kit';
 
 /** Candidature en cours, gardée pour la session du navigateur : seulement son identifiant. */
 const CURRENT = 'current';
@@ -371,7 +371,7 @@ function Question(props: { ask: Ask; busy: boolean; left: number; onReply: (text
           {ask.options.map((option) => <button key={option} type="button" disabled={busy} onClick={() => send(option)}>{option}</button>)}
         </div>
       ) : (
-        <form onSubmit={onSubmit(() => send(text))}>
+        <form onSubmit={onSubmitText(send)}>
           {ask.control === 'long' ? (
             <textarea aria-label={ask.label} rows={4} value={text} onInput={(event) => setText(event.currentTarget.value)} />
           ) : ask.control === 'choice' ? (
@@ -476,7 +476,7 @@ function Confirm(props: {
 function EditAnswer(props: { value: string; options: string[]; busy: boolean; onSave: (text: string) => void }) {
   const [text, setText] = useState(props.value);
   return (
-    <form onSubmit={onSubmit(() => props.onSave(text.trim()))}>
+    <form onSubmit={onSubmitText((value) => props.onSave(value.trim()))}>
       {props.options.length ? (
         <select aria-label="Réponse" value={text} onChange={(event) => setText(event.currentTarget.value)}>
           {props.options.map((option) => <option key={option} value={option}>{option}</option>)}
@@ -518,14 +518,14 @@ function Report({ done, todo }: { done: number; todo: Todo[] }) {
 
 function Composer({ busy, onSend }: { busy: boolean; onSend: (text: string) => void }) {
   const [text, setText] = useState('');
-  const send = () => {
-    const value = text.trim();
+  const send = (typed: string) => {
+    const value = typed.trim();
     if (value.length < 2) return;
     setText('');
     onSend(value);
   };
   return (
-    <form class="composer" onSubmit={onSubmit(send)}>
+    <form class="composer" onSubmit={onSubmitText(send)}>
       <input aria-label="Demander un changement dans la lettre" placeholder="Raccourcis la lettre, insiste sur…" maxLength={500}
         value={text} onInput={(event) => setText(event.currentTarget.value)} />
       <button type="submit" disabled={busy}>Envoyer</button>

@@ -136,10 +136,14 @@ try {
   await (await field('Métier recherché')).sendKeys('Contrôleur de gestion', Key.ENTER);
   await fill('Lieu', 'Lyon');
   const suggestion = By.xpath("//ul[@class='suggestions']//button[contains(., 'Lyon')][contains(., '69')]");
-  await click(suggestion, 30_000).catch((error) => {
-    if (process.env.CI) throw error;
-    step('recherche de communes injoignable ici, étape passée');
-  });
+  // L'annuaire des communes est un service public : s'il est en panne, l'extension doit le dire et laisser continuer.
+  const outage = By.xpath("//*[contains(., 'La recherche de communes ne répond pas')]");
+  await driver.wait(async () => (await driver.findElements(suggestion)).length || (await driver.findElements(outage)).length, 30_000,
+    'ni commune proposée, ni panne annoncée');
+  if ((await driver.findElements(suggestion)).length) {
+    await click(suggestion);
+    step('commune trouvée');
+  } else step('annuaire des communes injoignable, panne annoncée, parcours poursuivi sans lieu');
   await fill('Salaire minimum, brut annuel en euros', '58 000');
   await capture('04-recherche');
   await click(button('Continuer'));
@@ -167,7 +171,11 @@ try {
   await capture('08-lettre');
   await click(button('Modifier'));
   const letter = await wait(By.id('lettre'));
+  await driver.executeScript(`window.trace = [];
+    for (const type of ['keydown', 'input', 'submit'])
+      document.addEventListener(type, (e) => window.trace.push(type + ':' + (e.key ?? '') + ':' + (e.ctrlKey ?? '') + ':' + document.getElementById('lettre')?.value.length), true);`);
   await letter.sendKeys(Key.chord(Key.CONTROL, Key.END), ' (relue)');
+  step(`saisie : ${JSON.stringify(await letter.getProperty('value')).slice(-60)} ${await driver.executeScript('return window.trace.join(" ")')}`);
   await click(button('Enregistrer'));
   await wait(By.xpath("//*[@class='letter'][contains(., '(relue)')]"));
   await click(button('Approuver cette lettre'));

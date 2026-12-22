@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (now() AT TIME ZONE 'Europe/Paris')::date AS \"today!\", s.id AS \"id?\"\n           FROM (SELECT 1) AS one LEFT JOIN daily_selections s ON s.user_id = $1\n             AND s.selection_date = (now() AT TIME ZONE 'Europe/Paris')::date",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "today!",
+        "type_info": "Date",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "id?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "daily_selections",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      true
+    ]
+  },
+  "hash": "eab40f3541ea41cd337beecb0f91d838a5be123006e56752fe8ddc9793620831"
+}

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM cv_imports WHERE user_id = $1 AND NOT is_current",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "67a007ba151cb23614cd7f9c9ede6d696c947b50b06b79c8dcb4bce996bd80b7"
+}

@@ -3,10 +3,11 @@
 Assistant de candidature pour les cadres en France : une extension Chrome et Firefox, un backend Rust.
 L'extension remplit, l'humain envoie.
 
-Ce dépôt contient les étapes 1 et 2 :
+Ce dépôt contient les étapes 1 à 3 :
 
 1. comptes, sessions, profil, critères, consentements, export et suppression ;
-2. import des offres, alertes e-mail et règles éliminatoires.
+2. import des offres, alertes e-mail et règles éliminatoires ;
+3. lecture du CV, score, sélection du jour, lettres et suivi des candidatures.
 
 ## Lancer en local
 
@@ -19,7 +20,7 @@ docker compose up --build
 
 L'API répond sur http://localhost:8080 et les e-mails de test s'affichent sur http://localhost:8025.
 
-Pour voir le parcours complet, de l'inscription aux offres retenues (`curl` et `jq` nécessaires) :
+Pour voir le parcours complet, de l'inscription à la candidature (`curl` et `jq` nécessaires) :
 
 ```sh
 ./scripts/smoke.sh
@@ -28,6 +29,9 @@ Pour voir le parcours complet, de l'inscription aux offres retenues (`curl` et `
 Les offres viennent d'un service fictif, qui imite l'API France Travail. Pour utiliser la vraie,
 définissez `JOBLESS_FT_CLIENT_ID`, `JOBLESS_FT_CLIENT_SECRET`, `JOBLESS_FT_TOKEN_URL` et
 `JOBLESS_FT_API_URL` dans `.env`, et espacez les imports avec `JOBLESS_IMPORT_EVERY_MINUTES=360`.
+
+Les textes viennent aussi d'un modèle fictif. Pour utiliser Mistral, définissez
+`JOBLESS_MISTRAL_API_KEY` et `JOBLESS_MISTRAL_API_URL=https://api.eu.mistral.ai` dans `.env`.
 
 À la main :
 
@@ -75,6 +79,7 @@ Après avoir modifié une route : `cargo run -p jobless-api -- openapi > openapi
 | `crates/api` | API HTTP (`serve`, `migrate`, `openapi`) |
 | `crates/worker` | Tâches lentes et durées de conservation |
 | `crates/fake-france-travail` | Offres fictives, pour le développement et les tests |
+| `crates/fake-mistral` | Modèle fictif, avec des erreurs volontaires |
 | `migrations` | Schéma PostgreSQL |
 
 ## Configuration
@@ -93,6 +98,12 @@ utiliser en production avec un gestionnaire de secrets.
 | `JOBLESS_FT_CLIENT_ID`, `JOBLESS_FT_CLIENT_SECRET` | worker | Identifiants France Travail. Sans eux, pas d'import |
 | `JOBLESS_FT_TOKEN_URL`, `JOBLESS_FT_API_URL` | worker | Adresses de la vraie API par défaut |
 | `JOBLESS_IMPORT_EVERY_MINUTES` | worker | 360 par défaut |
+| `JOBLESS_MISTRAL_API_KEY` | worker | Sans elle, ni CV, ni sélection, ni lettre |
+| `JOBLESS_MISTRAL_API_URL` | worker | `https://api.eu.mistral.ai` par défaut, pour un traitement en Europe |
+| `JOBLESS_MISTRAL_FAST_MODEL` | worker | Lecture de CV et score, `mistral-small-latest` par défaut |
+| `JOBLESS_MISTRAL_WRITING_MODEL` | worker | Lettres, `mistral-medium-latest` par défaut |
+| `JOBLESS_SELECTION_FROM_HOUR` | worker | 5 par défaut, heure de Paris |
+| `JOBLESS_SELECTION_EVERY_MINUTES` | worker | 30 par défaut |
 | `JOBLESS_CAPTURE_SITES` | API | Sites autorisés : `apec` par défaut, `wttj` et `hellowork` possibles |
 | `JOBLESS_INBOUND_DOMAIN` | API | Domaine des adresses de réception des alertes |
 | `JOBLESS_INBOUND_SECRET` | API | Secret du service d'e-mail entrant, 32 caractères au moins. Sans lui, réception fermée |
@@ -108,6 +119,23 @@ mode de télétravail ou son intitulé ne convient pas, ou si elle double une of
 information absente n'écarte jamais une offre : elle est notée « à vérifier ». Le code est dans
 `crates/domain/src/matching.rs`.
 
+## Ce que voit le modèle de langage
+
+Rien ne part sans l'accord `ai_processing`. Le prénom, le nom, l'employeur actuel, les e-mails, les
+liens et les numéros de téléphone sont remplacés par des repères, puis rétablis dans la réponse. Cela
+suppose que le candidat a rempli son identité et son employeur avant d'importer son CV. Une adresse
+postale, un ancien employeur ou une école restent visibles du modèle.
+
+Un compte est limité à 30 offres évaluées et 20 candidatures par jour, et à 400 000 jetons.
+
+## Contrôle des faits
+
+Seuls les faits confirmés par le candidat servent à rédiger. Un contrôle sans IA cherche ensuite dans
+la lettre les nombres, durées, noms, outils, langues et diplômes absents du profil. En cas d'écart, la
+lettre est redemandée une fois. S'il en reste, les passages sont signalés et l'approbation exige une
+confirmation. Ce contrôle ne voit pas tout, par exemple une mission plausible sans chiffre ni nom, d'où
+la relecture obligatoire. Le code est dans `crates/domain/src/fact_check.rs`.
+
 ## Recevoir les alertes e-mail
 
 Le service d'e-mail entrant doit envoyer chaque message brut à `POST /hooks/inbound-email`, avec les
@@ -119,15 +147,16 @@ sont ignorés, car les résoudre obligerait à visiter le site.
 
 Prévu dans les étapes suivantes :
 
-- import de CV et confirmation des faits extraits (étape 3) ;
-- score fin, sélection quotidienne et lettres (étape 3) ;
 - extension et panneau latéral (étape 4), adaptateurs de sites (étape 5) ;
-- candidatures, versions et relances : les tables existent, pas les routes.
+- rappel des relances : la date est enregistrée, aucun message n'est envoyé.
 
-À vérifier avec de vraies données, car l'étape 2 n'a tourné que sur des exemples fictifs :
+À vérifier avec de vraies données, car tout n'a tourné que sur des exemples fictifs :
 
 - L'accès à l'API France Travail, et la façon dont elle traite les codes de Paris, Lyon et Marseille.
 - La licence des offres : affichage complet, source et date de mise à jour.
+- La qualité des lettres et des scores avec Mistral. Aucun appel réel n'a encore été fait.
+- La présence des modèles choisis sur le point d'accès européen de Mistral.
+- La lecture de vrais CV, surtout en colonnes. Un CV scanné est refusé avec une explication.
 - Les vraies alertes de chaque site. Si leurs liens passent par une adresse de suivi, aucune offre
   n'en sera tirée.
 - Le code envoyé par Gmail lors d'un transfert automatique.

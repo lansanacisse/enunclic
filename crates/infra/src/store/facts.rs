@@ -71,18 +71,55 @@ fn decode(key: &UserKey, user: Uuid, row: Row) -> std::result::Result<Fact, Cryp
 }
 
 pub async fn list(pool: &PgPool, key: &UserKey, user: Uuid) -> Result<Vec<Fact>> {
+    let mut conn = pool.acquire().await?;
+    list_in(&mut conn, key, user).await
+}
+
+pub(crate) async fn list_in(
+    conn: &mut PgConnection,
+    key: &UserKey,
+    user: Uuid,
+) -> Result<Vec<Fact>> {
     let rows = sqlx::query_as!(
         Row,
         "SELECT id, parent_id, position, confirmed_at, content_enc
          FROM profile_facts WHERE user_id = $1 ORDER BY kind, position, id",
         user
     )
-    .fetch_all(pool)
+    .fetch_all(&mut *conn)
     .await?;
     Ok(rows
         .into_iter()
         .map(|row| decode(key, user, row))
         .collect::<std::result::Result<_, _>>()?)
+}
+
+/// Ajoute un fait lu dans un CV, à confirmer par l'utilisateur.
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn insert_extracted(
+    tx: &mut PgConnection,
+    key: &UserKey,
+    user: Uuid,
+    import: Uuid,
+    id: Uuid,
+    parent: Option<Uuid>,
+    position: i32,
+    content: &FactContent,
+) -> Result<()> {
+    sqlx::query!(
+        "INSERT INTO profile_facts (id, user_id, parent_id, cv_import_id, kind, content_enc, position)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)",
+        id,
+        user,
+        parent,
+        import,
+        content.kind(),
+        key.seal_json(slot(user, id), content)?,
+        position
+    )
+    .execute(&mut *tx)
+    .await?;
+    Ok(())
 }
 
 async fn find(tx: &mut PgConnection, key: &UserKey, user: Uuid, id: Uuid) -> Result<Option<Fact>> {

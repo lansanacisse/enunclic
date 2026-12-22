@@ -54,6 +54,25 @@ pub struct WorkerSettings {
     pub redis_url: SecretString,
     #[serde(default = "default_import_minutes")]
     pub import_every_minutes: u32,
+    #[serde(default = "default_selection_minutes")]
+    pub selection_every_minutes: u32,
+    /// Heure de Paris à partir de laquelle la sélection du jour est préparée.
+    #[serde(default = "default_selection_hour")]
+    pub selection_from_hour: u8,
+}
+
+/// Sans clé, les traitements IA sont désactivés.
+#[derive(Debug, Deserialize)]
+pub struct MistralSettings {
+    pub mistral_api_key: Option<SecretString>,
+    #[serde(default = "default_mistral_url")]
+    pub mistral_api_url: String,
+    /// Lecture de CV et score.
+    #[serde(default = "default_fast_model")]
+    pub mistral_fast_model: String,
+    /// Rédaction des lettres.
+    #[serde(default = "default_writing_model")]
+    pub mistral_writing_model: String,
 }
 
 /// Sans identifiants, l'import est désactivé.
@@ -91,6 +110,22 @@ fn default_ft_token_url() -> String {
 }
 fn default_ft_api_url() -> String {
     "https://api.francetravail.io/partenaire/offresdemploi".to_owned()
+}
+/// Point d'accès européen : l'adresse api.mistral.ai ne garantit pas la région de traitement.
+fn default_mistral_url() -> String {
+    "https://api.eu.mistral.ai".to_owned()
+}
+fn default_fast_model() -> String {
+    "mistral-small-latest".to_owned()
+}
+fn default_writing_model() -> String {
+    "mistral-medium-latest".to_owned()
+}
+fn default_selection_minutes() -> u32 {
+    30
+}
+fn default_selection_hour() -> u8 {
+    5
 }
 fn default_rate() -> u32 {
     120

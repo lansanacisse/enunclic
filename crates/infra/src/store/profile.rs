@@ -69,7 +69,7 @@ pub async fn update_identity<E>(
 }
 
 /// Verrouille le profil pour la durée de la transaction.
-pub(super) async fn lock(tx: &mut PgConnection, user: Uuid) -> Result<()> {
+pub(crate) async fn lock(tx: &mut PgConnection, user: Uuid) -> Result<()> {
     sqlx::query_scalar!(
         "SELECT version FROM candidate_profiles WHERE user_id = $1 FOR UPDATE",
         user
@@ -81,7 +81,7 @@ pub(super) async fn lock(tx: &mut PgConnection, user: Uuid) -> Result<()> {
 }
 
 /// Tout changement augmente la version : les anciens scores deviennent périmés.
-pub(super) async fn bump(tx: &mut PgConnection, user: Uuid) -> Result<()> {
+pub(crate) async fn bump(tx: &mut PgConnection, user: Uuid) -> Result<()> {
     sqlx::query!(
         "UPDATE candidate_profiles SET version = version + 1, updated_at = now() WHERE user_id = $1",
         user

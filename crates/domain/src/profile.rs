@@ -5,6 +5,8 @@ use serde::{Deserialize, Deserializer, Serialize};
 use thiserror::Error;
 use utoipa::ToSchema;
 
+use crate::text::{company_key, normalize};
+
 pub const MAX_FACTS: i64 = 300;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Validate, ToSchema)]
@@ -75,7 +77,7 @@ pub enum FactContent {
         company: String,
         #[garde(length(chars, min = 1, max = 120))]
         location: Option<String>,
-        /// Au format AAAA-MM.
+        /// Au format AAAA-MM, ou AAAA si le mois est inconnu.
         #[garde(custom(year_month))]
         start: String,
         /// Absent si le poste est en cours.
@@ -138,6 +140,73 @@ pub enum FactLinkError {
 }
 
 impl FactContent {
+    /// Tout le texte du fait, pour vérifier qu'une phrase s'appuie dessus.
+    #[must_use]
+    pub fn text(&self) -> String {
+        let join = |parts: &[Option<&str>]| {
+            parts
+                .iter()
+                .flatten()
+                .copied()
+                .collect::<Vec<_>>()
+                .join(" \n ")
+        };
+        let year = |year: &Option<i16>| year.map(|y| y.to_string());
+        match self {
+            Self::Experience {
+                title,
+                company,
+                location,
+                start,
+                end,
+                description,
+            } => join(&[
+                Some(title),
+                Some(company),
+                location.as_deref(),
+                Some(start),
+                end.as_deref(),
+                description.as_deref(),
+            ]),
+            Self::Achievement { text } => text.clone(),
+            Self::Education {
+                degree,
+                school,
+                year: y,
+            } => join(&[Some(degree), Some(school), year(y).as_deref()]),
+            Self::Skill { name } | Self::Language { name, .. } => name.clone(),
+            Self::Certification {
+                name,
+                issuer,
+                year: y,
+            } => join(&[Some(name), issuer.as_deref(), year(y).as_deref()]),
+        }
+    }
+
+    /// Deux faits de même clé disent la même chose.
+    #[must_use]
+    pub fn key(&self) -> String {
+        let detail = match self {
+            Self::Experience {
+                title,
+                company,
+                start,
+                ..
+            } => {
+                let year: String = start.chars().take(4).collect();
+                format!("{}|{}|{year}", normalize(title), company_key(company))
+            }
+            Self::Achievement { text } => normalize(text),
+            Self::Education { degree, school, .. } => {
+                format!("{}|{}", normalize(degree), normalize(school))
+            }
+            Self::Skill { name }
+            | Self::Language { name, .. }
+            | Self::Certification { name, .. } => normalize(name),
+        };
+        format!("{}|{detail}", self.kind())
+    }
+
     #[must_use]
     pub fn kind(&self) -> &'static str {
         match self {
@@ -162,24 +231,36 @@ impl FactContent {
 }
 
 fn year_month(value: &str, _: &()) -> garde::Result {
-    let valid = value.len() == 7
-        && value.split_once('-').is_some_and(|(y, m)| {
-            y.len() == 4
-                && y.bytes().chain(m.bytes()).all(|b| b.is_ascii_digit())
-                && y.parse::<u16>().is_ok_and(|y| (1950..=2100).contains(&y))
-                && m.parse::<u8>().is_ok_and(|m| (1..=12).contains(&m))
-        });
+    let (year, month) = value.split_once('-').unwrap_or((value, "01"));
+    let valid = year.len() == 4
+        && month.len() == 2
+        && year
+            .bytes()
+            .chain(month.bytes())
+            .all(|b| b.is_ascii_digit())
+        && year
+            .parse::<u16>()
+            .is_ok_and(|y| (1950..=2100).contains(&y))
+        && month.parse::<u8>().is_ok_and(|m| (1..=12).contains(&m));
     if valid {
         Ok(())
     } else {
-        Err(garde::Error::new("date attendue au format AAAA-MM"))
+        Err(garde::Error::new("date attendue au format AAAA-MM ou AAAA"))
     }
 }
 
 fn not_before(start: &str) -> impl FnOnce(&Option<String>, &()) -> garde::Result + '_ {
-    // AAAA-MM se compare correctement comme du texte.
+    // Ces dates se comparent comme du texte, sur leur partie commune si un mois est inconnu.
     move |end, ()| match end {
-        Some(end) if end.as_str() < start => Err(garde::Error::new("antérieure au début")),
+        Some(end)
+            if end
+                .chars()
+                .zip(start.chars())
+                .find(|(e, s)| e != s)
+                .is_some_and(|(e, s)| e < s) =>
+        {
+            Err(garde::Error::new("antérieure au début"))
+        }
         _ => Ok(()),
     }
 }
@@ -230,9 +311,13 @@ mod tests {
     fn experience_dates_are_checked() {
         assert!(experience("2020-03", None).validate().is_ok());
         assert!(experience("2020-03", Some("2020-03")).validate().is_ok());
+        assert!(experience("2020-03", Some("2020")).validate().is_ok());
+        assert!(experience("2020", None).validate().is_ok());
         for (start, end) in [
             ("2020-13", None),
             ("2020-3", None),
+            ("20", None),
+            ("2020-03", Some("2019")),
             ("mars 2020", None),
             ("2020-03", Some("2020-02")),
             ("2020-03", Some("bientôt")),

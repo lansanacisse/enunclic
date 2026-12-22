@@ -1,0 +1,88 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.user_id, a.questions_enc, o.title AS \"title?\", o.company_name, o.location_label,\n             o.description AS \"description?\"\n           FROM applications a LEFT JOIN offers o ON o.id = a.offer_id\n           WHERE a.id = $1 AND a.status = 'preparing'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "applications",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "questions_enc",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "applications",
+            "name": "questions_enc"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "title?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "offers",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "company_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "offers",
+            "name": "company_name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "location_label",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "offers",
+            "name": "location_label"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "description?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "offers",
+            "name": "description"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "3c8d4717f026ff02541c7cdf086a5880f104e8670989ddffb609a188374b9d7b"
+}

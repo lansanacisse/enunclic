@@ -1,0 +1,124 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.id, a.status, a.error_code, a.offer_snapshot_enc, a.sent_at, a.updated_at,\n             f.id AS \"follow_up_id?\", f.due_on AS \"due_on?\", f.note_enc\n           FROM applications a\n           LEFT JOIN follow_ups f ON f.application_id = a.id AND f.done_at IS NULL\n           WHERE a.user_id = $1 ORDER BY a.updated_at DESC, a.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "applications",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "applications",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "error_code",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "applications",
+            "name": "error_code"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "offer_snapshot_enc",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "applications",
+            "name": "offer_snapshot_enc"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "sent_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "applications",
+            "name": "sent_at"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "applications",
+            "name": "updated_at"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "follow_up_id?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "follow_ups",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "due_on?",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "follow_ups",
+            "name": "due_on"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "note_enc",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "follow_ups",
+            "name": "note_enc"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "2fc4ec363497eee7496eab7af487ff42ce58348c6a298b7633080277aca02d01"
+}

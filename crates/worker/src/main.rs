@@ -7,13 +7,18 @@ use apalis::prelude::*;
 use apalis_core::backend::Vacuum;
 use apalis_redis::{Config, RedisStorage};
 use jobless_infra::{
-    InfraError,
+    InfraError, applications,
     crypto::Keyring,
-    export,
+    cv, export,
     france_travail::FranceTravail,
-    import, matching,
+    import,
+    llm::Llm,
+    matching,
     outbox::{self, TaskKind},
-    settings::{self, DatabaseSettings, FranceTravailSettings, KeySettings, WorkerSettings},
+    selection,
+    settings::{
+        self, DatabaseSettings, FranceTravailSettings, KeySettings, MistralSettings, WorkerSettings,
+    },
     store, telemetry,
 };
 use secrecy::ExposeSecret;
@@ -33,6 +38,7 @@ struct Shared {
     pool: PgPool,
     keyring: Keyring,
     france_travail: Option<FranceTravail>,
+    llm: Llm,
 }
 
 const PUBLISH_EVERY: Duration = Duration::from_secs(1);
@@ -56,10 +62,13 @@ async fn main() -> anyhow::Result<()> {
 
     let france_travail: FranceTravailSettings = settings::load().context("configuration")?;
 
+    let mistral: MistralSettings = settings::load().context("configuration")?;
+
     let context = Arc::new(Shared {
         pool: store::connect(&database.database_url, database.database_pool).await?,
         keyring: Keyring::new(&keys.master_keys, &keys.email_hash_key)?,
         france_travail: FranceTravail::new(france_travail)?,
+        llm: Llm::new(mistral)?,
     });
     let redis = apalis_redis::connect(worker.redis_url.expose_secret())
         .await
@@ -81,6 +90,13 @@ async fn main() -> anyhow::Result<()> {
         ));
     } else {
         tracing::warn!("identifiants France Travail absents, import désactivé");
+    }
+
+    if context.llm.is_enabled() {
+        let (every, hour) = (worker.selection_every_minutes, worker.selection_from_hour);
+        tokio::spawn(selection_loop(context.pool.clone(), every, hour));
+    } else {
+        tracing::warn!("clé Mistral absente, traitements IA désactivés");
     }
 
     tracing::info!("worker prêt");
@@ -140,9 +156,49 @@ async fn execute(job: &Job, context: &Shared) -> Result<(), InfraError> {
             Some(client) => import::run(&context.pool, client, job.subject_id).await,
             None => import::mark_failed(&context.pool, job.subject_id).await,
         },
+        Some(TaskKind::ParseCv) => {
+            cv::run(
+                &context.pool,
+                &context.keyring,
+                &context.llm,
+                job.subject_id,
+            )
+            .await
+        }
+        Some(TaskKind::BuildSelection) => {
+            selection::run(
+                &context.pool,
+                &context.keyring,
+                &context.llm,
+                job.subject_id,
+            )
+            .await
+        }
+        Some(TaskKind::GenerateApplication) => {
+            applications::generate(
+                &context.pool,
+                &context.keyring,
+                &context.llm,
+                job.subject_id,
+            )
+            .await
+        }
         None => {
             tracing::error!(kind = job.kind, "type de tâche inconnu, abandonné");
             Ok(())
+        }
+    }
+}
+
+async fn selection_loop(pool: PgPool, every_minutes: u32, from_hour: u8) {
+    let every = Duration::from_secs(60) * every_minutes.max(1);
+    let mut tick = tokio::time::interval(every);
+    loop {
+        tick.tick().await;
+        match selection::schedule(&pool, from_hour).await {
+            Ok(0) => {}
+            Ok(accounts) => tracing::info!(accounts, "sélections du jour programmées"),
+            Err(error) => tracing::error!(%error, "sélections non programmées"),
         }
     }
 }
@@ -179,8 +235,12 @@ async fn publish(pool: &PgPool, storage: &mut RedisStorage<Job>) -> Result<(), I
         match TaskKind::parse(&task.kind) {
             Some(TaskKind::ExportAccount) => export::mark_failed(pool, task.subject_id).await?,
             Some(TaskKind::ImportOffers) => import::mark_failed(pool, task.subject_id).await?,
-            // Le prochain import relancera le matching.
-            Some(TaskKind::MatchOffers) | None => {}
+            Some(TaskKind::ParseCv) => cv::mark_failed(pool, task.subject_id, "ai_failed").await?,
+            Some(TaskKind::GenerateApplication) => {
+                applications::mark_failed(pool, task.subject_id, "ai_failed").await?;
+            }
+            // Ces deux tâches sont reprogrammées d'elles-mêmes.
+            Some(TaskKind::MatchOffers | TaskKind::BuildSelection) | None => {}
         }
     }
     for task in outbox::claim(pool, 50).await? {

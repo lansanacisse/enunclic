@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE follow_ups SET done_at = now() WHERE application_id = $1 AND done_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b79da3ba45891081029cb1adea1af38e913cee71e6c45fc60fefa9c924b326b6"
+}

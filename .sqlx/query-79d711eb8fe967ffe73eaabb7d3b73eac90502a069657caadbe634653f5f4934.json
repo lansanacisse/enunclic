@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO llm_usage (user_id, task, model, input_tokens, output_tokens)\n                 SELECT id, $2, $3, $4, $5 FROM users WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "79d711eb8fe967ffe73eaabb7d3b73eac90502a069657caadbe634653f5f4934"
+}

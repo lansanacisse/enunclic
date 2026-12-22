@@ -9,7 +9,7 @@ mod routes;
 use std::sync::Arc;
 
 use anyhow::Context;
-use axum::Router;
+use axum::{Router, extract::DefaultBodyLimit};
 use jobless_domain::offer::OfferSource;
 use jobless_infra::{
     crypto::Keyring, mail::Mailer, password::PasswordHasher, settings::ApiSettings,
@@ -22,6 +22,7 @@ use utoipa::openapi::OpenApi;
 pub use error::ApiError;
 
 const MAX_BODY: usize = 64 * 1024;
+const MAX_PDF: usize = 5 * 1024 * 1024;
 const MAX_EMAIL: usize = 1024 * 1024;
 
 pub struct App {
@@ -71,10 +72,21 @@ pub fn build(
         settings.trust_proxy,
     )?;
     let private = limits::by_ip(private, settings.requests_per_minute, settings.trust_proxy)?;
+    let (uploads, _) = routes::uploads().split_for_parts();
+    let uploads = limits::by_ip(
+        uploads,
+        settings.auth_requests_per_minute,
+        settings.trust_proxy,
+    )?;
+    let uploads = uploads.layer((
+        DefaultBodyLimit::disable(),
+        RequestBodyLimitLayer::new(MAX_PDF),
+    ));
     let api = Router::new()
         .nest("/v1", public.merge(private))
         .merge(routes::health())
         .layer(RequestBodyLimitLayer::new(MAX_BODY))
+        .merge(Router::new().nest("/v1", uploads))
         .merge(routes::hooks().layer(RequestBodyLimitLayer::new(MAX_EMAIL)));
     Ok(http::secure(api).with_state(state))
 }

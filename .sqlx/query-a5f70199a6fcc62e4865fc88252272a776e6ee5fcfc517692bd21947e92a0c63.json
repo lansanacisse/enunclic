@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"count!\" FROM llm_usage WHERE user_id = $1 AND task = 'score_offer'\n             AND created_at >= date_trunc('day', now(), 'Europe/Paris')",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "a5f70199a6fcc62e4865fc88252272a776e6ee5fcfc517692bd21947e92a0c63"
+}

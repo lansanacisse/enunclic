@@ -8,6 +8,7 @@ use apalis_core::backend::Vacuum;
 use apalis_redis::{Config, RedisStorage};
 use enunclic_infra::{
     InfraError, applications,
+    chatgpt::ChatGpt,
     crypto::Keyring,
     cv, export,
     france_travail::FranceTravail,
@@ -17,7 +18,8 @@ use enunclic_infra::{
     outbox::{self, TaskKind},
     selection,
     settings::{
-        self, DatabaseSettings, FranceTravailSettings, KeySettings, MistralSettings, WorkerSettings,
+        self, ChatGptSettings, DatabaseSettings, FranceTravailSettings, KeySettings,
+        MistralSettings, WorkerSettings,
     },
     store, telemetry,
 };
@@ -63,12 +65,13 @@ async fn main() -> anyhow::Result<()> {
     let france_travail: FranceTravailSettings = settings::load().context("configuration")?;
 
     let mistral: MistralSettings = settings::load().context("configuration")?;
+    let chatgpt: ChatGptSettings = settings::load().context("configuration")?;
 
     let context = Arc::new(Shared {
         pool: store::connect(&database.database_url, database.database_pool).await?,
         keyring: Keyring::new(&keys.master_keys, &keys.email_hash_key)?,
         france_travail: FranceTravail::new(france_travail)?,
-        llm: Llm::new(mistral)?,
+        llm: Llm::new(mistral, ChatGpt::new(chatgpt)?)?,
     });
     let redis = apalis_redis::connect(worker.redis_url.expose_secret())
         .await

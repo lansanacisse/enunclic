@@ -91,6 +91,10 @@ pub async fn delete_account(
             "Mot de passe incorrect",
         ));
     }
+    if let Some(chatgpt) = &app.chatgpt {
+        // La session ouverte chez OpenAI ne doit pas survivre au compte.
+        chatgpt.disconnect(&app.pool, &user.key, user.id).await?;
+    }
     store::account::delete(&app.pool, user.id).await?;
     tracing::info!("compte supprimé");
     Ok(StatusCode::NO_CONTENT)

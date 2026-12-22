@@ -20,6 +20,9 @@ x-app: &app
     # Modèle fictif par défaut. Pour Mistral, définir la clé et l'adresse dans .env.
     ENUNCLIC_MISTRAL_API_KEY: ${ENUNCLIC_MISTRAL_API_KEY:-fictif}
     ENUNCLIC_MISTRAL_API_URL: ${ENUNCLIC_MISTRAL_API_URL:-http://modele-fictif:8091}
+    # Connexion au compte ChatGPT de l'utilisateur. Permise par OpenAI sur une installation locale
+    # comme celle-ci. Une version hébergée ou payante doit d'abord obtenir son accord.
+    ENUNCLIC_CHATGPT_ENABLED: ${ENUNCLIC_CHATGPT_ENABLED:-true}
     ENUNCLIC_SELECTION_EVERY_MINUTES: ${ENUNCLIC_SELECTION_EVERY_MINUTES:-1}
     ENUNCLIC_SELECTION_FROM_HOUR: ${ENUNCLIC_SELECTION_FROM_HOUR:-0}
   read_only: true
@@ -67,6 +70,7 @@ services:
       context: .
       target: modele-fictif
     image: enunclic-modele-fictif:dev
+    ports: ["127.0.0.1:8091:8091"]
 
   migrate:
     <<: *app

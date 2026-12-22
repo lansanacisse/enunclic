@@ -1,5 +1,8 @@
 //! Imite l'API de Mistral, pour le développement et les tests. Aucun modèle derrière : les réponses
-//! sont fixes, avec des erreurs volontaires qu'Enunclic doit repérer.
+//! sont fixes, avec des erreurs volontaires qu'Enunclic doit repérer. `openai` imite la connexion à
+//! un compte ChatGPT.
+
+pub mod openai;
 
 use axum::{
     Json, Router,
@@ -18,12 +21,9 @@ async fn complete(Json(request): Json<Value>) -> Response {
         .as_str()
         .and_then(|content| serde_json::from_str::<Value>(content).ok())
         .unwrap_or_default();
-    let answer = match request["response_format"]["json_schema"]["name"].as_str() {
-        Some("parse_cv") => cv(),
-        Some("score_offer") => score(&input),
-        Some("write_application") => letter(&input),
-        Some("answer_questions") => json!({ "answers": answers(&input) }),
-        _ => return StatusCode::UNPROCESSABLE_ENTITY.into_response(),
+    let task = request["response_format"]["json_schema"]["name"].as_str();
+    let Some(answer) = answer(task, &input) else {
+        return StatusCode::UNPROCESSABLE_ENTITY.into_response();
     };
     Json(json!({
         "id": "fictif",
@@ -37,6 +37,16 @@ async fn complete(Json(request): Json<Value>) -> Response {
         "usage": { "prompt_tokens": 900, "completion_tokens": 300, "total_tokens": 1200 },
     }))
     .into_response()
+}
+
+fn answer(task: Option<&str>, input: &Value) -> Option<Value> {
+    Some(match task? {
+        "parse_cv" => cv(),
+        "score_offer" => score(input),
+        "write_application" => letter(input),
+        "answer_questions" => json!({ "answers": answers(input) }),
+        _ => return None,
+    })
 }
 
 /// Correspond au CV fictif des tests, avec deux inventions : Python et la Banque Fictive.

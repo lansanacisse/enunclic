@@ -116,6 +116,8 @@ const LABELS: Record<string, string> = {
 export const label = (key: string) => LABELS[key] ?? key;
 
 const FAILURES: Record<string, string> = {
+  chatgpt_expired: 'Votre session ChatGPT a pris fin. Reconnectez-vous dans les réglages, puis réessayez.',
+  chatgpt_limit: 'La limite de votre forfait ChatGPT est atteinte. Attendez, ou revenez à l’IA d’Enunclic dans les réglages.',
   no_text_in_pdf: 'Ce PDF ne contient pas de texte, c’est sans doute un CV scanné. Exportez-le depuis votre traitement de texte.',
   unreadable_pdf: 'Ce PDF n’a pas pu être lu. Réexportez-le, puis réessayez.',
   consent_required: 'Votre accord pour l’IA est nécessaire. Activez-le dans les réglages.',

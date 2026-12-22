@@ -13,7 +13,12 @@ use sqlx::PgPool;
 use thiserror::Error;
 use uuid::Uuid;
 
-use crate::{Result, settings::MistralSettings};
+use crate::{
+    Result,
+    chatgpt::{CHATGPT_PREFIX, ChatGpt},
+    crypto::UserKey,
+    settings::MistralSettings,
+};
 
 /// Jetons par compte et par jour, pour qu'une erreur ne coûte jamais cher.
 const DAILY_TOKENS: i64 = 400_000;
@@ -34,6 +39,10 @@ pub enum LlmError {
     Quota,
     #[error("modèle non configuré")]
     Disabled,
+    #[error("session ChatGPT terminée")]
+    ChatGptExpired,
+    #[error("limite du forfait ChatGPT atteinte")]
+    ChatGptLimit,
 }
 
 impl LlmError {
@@ -41,7 +50,11 @@ impl LlmError {
     #[must_use]
     pub fn is_permanent(&self) -> bool {
         match self {
-            Self::Format | Self::Quota | Self::Disabled => true,
+            Self::Format
+            | Self::Quota
+            | Self::Disabled
+            | Self::ChatGptExpired
+            | Self::ChatGptLimit => true,
             Self::Status(status) => (400..500).contains(status) && *status != 429,
             Self::Client | Self::Credentials | Self::Network => false,
         }
@@ -53,6 +66,8 @@ impl LlmError {
         match self {
             Self::Quota => "daily_quota",
             Self::Disabled => "ai_disabled",
+            Self::ChatGptExpired => "chatgpt_expired",
+            Self::ChatGptLimit => "chatgpt_limit",
             _ => "ai_failed",
         }
     }
@@ -76,8 +91,19 @@ pub struct Prompt {
     pub schema: Value,
 }
 
+/// Réponse d'un fournisseur, avant lecture de son contenu.
+pub(crate) struct Answer {
+    pub text: String,
+    pub model: String,
+    pub input_tokens: i32,
+    pub output_tokens: i32,
+}
+
 #[derive(Clone)]
-pub struct Llm(Option<Arc<Inner>>);
+pub struct Llm {
+    mistral: Option<Arc<Inner>>,
+    chatgpt: Option<ChatGpt>,
+}
 
 struct Inner {
     http: Client,
@@ -115,17 +141,23 @@ struct Usage {
 }
 
 impl Llm {
-    /// Sans clé, chaque appel répond `Disabled`.
-    pub fn new(settings: MistralSettings) -> std::result::Result<Self, LlmError> {
+    /// Sans clé ni compte ChatGPT connecté, chaque appel répond `Disabled`.
+    pub fn new(
+        settings: MistralSettings,
+        chatgpt: Option<ChatGpt>,
+    ) -> std::result::Result<Self, LlmError> {
         let Some(key) = settings.mistral_api_key else {
-            return Ok(Self(None));
+            return Ok(Self {
+                mistral: None,
+                chatgpt,
+            });
         };
         let http = Client::builder()
             .timeout(Duration::from_secs(90))
             .user_agent("Enunclic/0.1")
             .build()
             .map_err(|_| LlmError::Client)?;
-        Ok(Self(Some(Arc::new(Inner {
+        let mistral = Arc::new(Inner {
             http,
             key,
             url: format!(
@@ -134,62 +166,90 @@ impl Llm {
             ),
             fast: settings.mistral_fast_model,
             writing: settings.mistral_writing_model,
-        }))))
+        });
+        Ok(Self {
+            mistral: Some(mistral),
+            chatgpt,
+        })
     }
 
     #[must_use]
     pub fn is_enabled(&self) -> bool {
-        self.0.is_some()
+        self.mistral.is_some() || self.chatgpt.is_some()
     }
 
     /// Renvoie la réponse et le nom du modèle. Une réponse mal formée est redemandée une fois.
+    ///
+    /// Le compte ChatGPT de l'utilisateur est préféré s'il est connecté. S'il ne répond plus, on ne
+    /// passe pas à Mistral en silence : l'utilisateur a choisi où vont ses données.
     pub async fn ask<T: DeserializeOwned>(
         &self,
         pool: &PgPool,
+        key: &UserKey,
         user: Uuid,
         prompt: &Prompt,
     ) -> Result<(T, String)> {
-        let inner = self.0.as_ref().ok_or(LlmError::Disabled)?;
         let mut last = LlmError::Format;
         for _ in 0..2 {
-            let used = sqlx::query_scalar!(
-                r#"SELECT COALESCE(sum(input_tokens + output_tokens), 0) AS "used!" FROM llm_usage
-                   WHERE user_id = $1 AND created_at > now() - interval '1 day'"#,
-                user
-            )
-            .fetch_one(pool)
-            .await?;
-            if used >= DAILY_TOKENS {
-                return Err(LlmError::Quota.into());
-            }
-            let reply = inner.call(prompt).await?;
+            let own = match &self.chatgpt {
+                Some(chatgpt) => chatgpt.ask(pool, key, user, prompt).await?,
+                None => None,
+            };
+            let answer = match own {
+                Some(answer) => answer,
+                None => self.ask_mistral(pool, user, prompt).await?,
+            };
             sqlx::query!(
                 "INSERT INTO llm_usage (user_id, task, model, input_tokens, output_tokens)
                  SELECT id, $2, $3, $4, $5 FROM users WHERE id = $1",
                 user,
                 prompt.task,
-                reply.model,
-                reply.usage.prompt_tokens,
-                reply.usage.completion_tokens
+                answer.model,
+                answer.input_tokens,
+                answer.output_tokens
             )
             .execute(pool)
             .await?;
-            match reply.read() {
-                Ok(value) => return Ok((value, reply.model)),
-                Err(error) => last = error,
+            match serde_json::from_str(&answer.text) {
+                Ok(value) => return Ok((value, answer.model)),
+                Err(_) => last = LlmError::Format,
             }
         }
         Err(last.into())
     }
+
+    async fn ask_mistral(&self, pool: &PgPool, user: Uuid, prompt: &Prompt) -> Result<Answer> {
+        let mistral = self.mistral.as_ref().ok_or(LlmError::Disabled)?;
+        let used = sqlx::query_scalar!(
+            r#"SELECT COALESCE(sum(input_tokens + output_tokens), 0) AS "used!" FROM llm_usage
+               WHERE user_id = $1 AND created_at > now() - interval '1 day'
+               AND NOT starts_with(model, $2)"#,
+            user,
+            CHATGPT_PREFIX
+        )
+        .fetch_one(pool)
+        .await?;
+        if used >= DAILY_TOKENS {
+            return Err(LlmError::Quota.into());
+        }
+        let reply = mistral.call(prompt).await?;
+        Ok(Answer {
+            // Illisible, elle compte dans la consommation et sera redemandée.
+            text: reply.read().unwrap_or_default(),
+            model: reply.model,
+            input_tokens: reply.usage.prompt_tokens,
+            output_tokens: reply.usage.completion_tokens,
+        })
+    }
 }
 
 impl Reply {
-    fn read<T: DeserializeOwned>(&self) -> std::result::Result<T, LlmError> {
+    fn read(&self) -> std::result::Result<String, LlmError> {
         let choice = self.choices.first().ok_or(LlmError::Format)?;
         if choice.finish_reason != "stop" {
             return Err(LlmError::Format);
         }
-        let text = match &choice.message.content {
+        Ok(match &choice.message.content {
             Some(Value::String(text)) => text.clone(),
             // Certains modèles renvoient une liste de morceaux, dont leur raisonnement.
             Some(Value::Array(chunks)) => chunks
@@ -198,8 +258,7 @@ impl Reply {
                 .filter_map(|chunk| chunk["text"].as_str())
                 .collect(),
             _ => return Err(LlmError::Format),
-        };
-        serde_json::from_str(&text).map_err(|_| LlmError::Format)
+        })
     }
 }
 
@@ -262,7 +321,7 @@ pub(crate) fn optional_text() -> Value {
 mod tests {
     use super::*;
 
-    fn reply(content: &Value, finish: &str) -> std::result::Result<Vec<u8>, LlmError> {
+    fn reply(content: &Value, finish: &str) -> std::result::Result<String, LlmError> {
         serde_json::from_value::<Reply>(json!({ "model": "m", "choices":
             [{ "message": { "content": content }, "finish_reason": finish }] }))
         .unwrap()
@@ -271,12 +330,11 @@ mod tests {
 
     #[test]
     fn only_complete_json_is_accepted() {
-        assert_eq!(reply(&json!("[1]"), "stop"), Ok(vec![1]));
+        assert_eq!(reply(&json!("[1]"), "stop"), Ok("[1]".to_owned()));
         let chunks =
             json!([{ "type": "thinking", "thinking": [] }, { "type": "text", "text": "[2]" }]);
-        assert_eq!(reply(&chunks, "stop"), Ok(vec![2]));
+        assert_eq!(reply(&chunks, "stop"), Ok("[2]".to_owned()));
         assert_eq!(reply(&json!("[1]"), "length"), Err(LlmError::Format));
-        assert_eq!(reply(&json!("Voici : [1]"), "stop"), Err(LlmError::Format));
         assert_eq!(reply(&Value::Null, "stop"), Err(LlmError::Format));
     }
 

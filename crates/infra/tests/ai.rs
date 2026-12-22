@@ -44,12 +44,15 @@ async fn serve(router: axum::Router) -> String {
 }
 
 async fn llm() -> Llm {
-    Llm::new(MistralSettings {
-        mistral_api_key: Some("fictif".to_owned().into()),
-        mistral_api_url: serve(fake_mistral::router()).await,
-        mistral_fast_model: "fictif".into(),
-        mistral_writing_model: "fictif".into(),
-    })
+    Llm::new(
+        MistralSettings {
+            mistral_api_key: Some("fictif".to_owned().into()),
+            mistral_api_url: serve(fake_mistral::router()).await,
+            mistral_fast_model: "fictif".into(),
+            mistral_writing_model: "fictif".into(),
+        },
+        None,
+    )
     .unwrap()
 }
 
@@ -578,12 +581,15 @@ async fn nothing_sent_to_the_model_names_the_candidate(pool: PgPool) {
             }
         }),
     );
-    let llm = Llm::new(MistralSettings {
-        mistral_api_key: Some("fictif".to_owned().into()),
-        mistral_api_url: serve(spy).await,
-        mistral_fast_model: "fictif".into(),
-        mistral_writing_model: "fictif".into(),
-    })
+    let llm = Llm::new(
+        MistralSettings {
+            mistral_api_key: Some("fictif".to_owned().into()),
+            mistral_api_url: serve(spy).await,
+            mistral_fast_model: "fictif".into(),
+            mistral_writing_model: "fictif".into(),
+        },
+        None,
+    )
     .unwrap();
     let (camille, offer) = ready(&pool, &llm).await;
     selection::run(&pool, &keyring(), &llm, camille.id)

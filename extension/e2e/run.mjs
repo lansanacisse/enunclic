@@ -206,6 +206,27 @@ try {
   await capture('07-apec');
   step('sur Apec, le formulaire est reconnu et l’annonce n’est pas lue');
 
+  // Connexion au compte ChatGPT, sur une fausse page d'OpenAI.
+  if (process.env.CHATGPT_ESSAI) {
+    await click(button('Réglages'));
+    await wait(heading('Votre IA'));
+    await capture('07-votre-ia');
+    const before = await driver.getAllWindowHandles();
+    await click(button('Continuer avec ChatGPT'));
+    await driver.wait(async () => (await driver.getAllWindowHandles()).length > before.length, 15_000, 'page de connexion non ouverte');
+    const login = (await driver.getAllWindowHandles()).find((handle) => !before.includes(handle));
+    await driver.switchTo().window(login);
+    await wait(By.id('plus'));
+    await driver.findElement(By.id('plus')).click();
+    await wait(heading('Votre compte ChatGPT est connecté'));
+    await driver.close();
+    await driver.switchTo().window(agent);
+    await wait(By.xpath("//*[contains(., 'camille.chatgpt@exemple.fr')]"));
+    await capture('07-chatgpt-connecte');
+    await click(button('Postuler'));
+    step('compte ChatGPT connecté, sans mot de passe dans Enunclic');
+  }
+
   await driver.switchTo().window(job);
   await driver.get(`https://${HOST}:${PORT}/offre?utm_source=essai`);
   await clickIcon();

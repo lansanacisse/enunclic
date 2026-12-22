@@ -75,6 +75,25 @@ pub struct MistralSettings {
     pub mistral_writing_model: String,
 }
 
+/// Connexion au compte ChatGPT de l'utilisateur. À n'activer que sur une installation locale, sauf
+/// accord d'OpenAI.
+#[derive(Debug, Clone, Deserialize)]
+pub struct ChatGptSettings {
+    #[serde(default)]
+    pub chatgpt_enabled: bool,
+    /// Adresse de retour, obligatoirement en 127.0.0.1.
+    #[serde(default = "default_chatgpt_callback")]
+    pub chatgpt_callback_url: String,
+    #[serde(default = "default_chatgpt_auth")]
+    pub chatgpt_auth_url: String,
+    /// Même service vu du navigateur, s'il a une autre adresse. Sert aux essais.
+    pub chatgpt_login_url: Option<String>,
+    #[serde(default = "default_chatgpt_api")]
+    pub chatgpt_api_url: String,
+    /// Modèle proposé au départ. À défaut, le premier de la liste d'OpenAI.
+    pub chatgpt_model: Option<String>,
+}
+
 /// Sans identifiants, l'import est désactivé.
 #[derive(Debug, Deserialize)]
 pub struct FranceTravailSettings {
@@ -117,6 +136,15 @@ fn default_fast_model() -> String {
 }
 fn default_writing_model() -> String {
     "mistral-medium-latest".to_owned()
+}
+fn default_chatgpt_callback() -> String {
+    "http://127.0.0.1:8080/auth/chatgpt/callback".to_owned()
+}
+fn default_chatgpt_auth() -> String {
+    "https://auth.openai.com".to_owned()
+}
+fn default_chatgpt_api() -> String {
+    "https://api.openai.com/v1".to_owned()
 }
 fn default_selection_minutes() -> u32 {
     30

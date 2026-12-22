@@ -164,3 +164,5 @@ mark { background: var(--dawn); color: inherit; border-bottom: 2px solid var(--d
 .composer { position: sticky; bottom: 0; display: flex; gap: 8px; margin: 0 -16px; padding: 10px 16px; border-top: 1px solid var(--line); background: var(--paper); }
 .composer input { flex: 1; min-width: 0; }
 .composer button { flex: none; }
+
+.ai .hint, .ai .field { margin-bottom: 14px; }

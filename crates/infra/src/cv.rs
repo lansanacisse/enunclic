@@ -172,7 +172,10 @@ pub async fn run(pool: &PgPool, keyring: &Keyring, llm: &Llm, import: Uuid) -> R
         input: json!({ "cv": person.redactor.hide(&cv) }),
         schema: schema(),
     };
-    let (extracted, _) = match llm.ask::<ExtractedCv>(pool, user, &prompt).await {
+    let (extracted, _) = match llm
+        .ask::<ExtractedCv>(pool, &person.key, user, &prompt)
+        .await
+    {
         Ok(reply) => reply,
         Err(InfraError::Llm(error)) if error.is_permanent() => {
             return mark_failed(pool, import, error.code()).await;

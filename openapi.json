@@ -123,6 +123,156 @@
         ]
       }
     },
+    "/v1/ai": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "operationId": "get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiView"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/ai/chatgpt": {
+      "put": {
+        "tags": [
+          "ai"
+        ],
+        "operationId": "choose",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiView"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "ai"
+        ],
+        "operationId": "disconnect",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Disconnection"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/ai/chatgpt/connect": {
+      "post": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Commence une connexion. L'utilisateur s'identifie ensuite chez OpenAI, jamais ici.",
+        "operationId": "connect",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Connection"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/applications": {
       "get": {
         "tags": [
@@ -1942,6 +2092,29 @@
   },
   "components": {
     "schemas": {
+      "AiView": {
+        "type": "object",
+        "required": [
+          "chatgpt_available"
+        ],
+        "properties": {
+          "chatgpt": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ChatGptStatus",
+                "description": "Absent si aucun compte n'est connecté : l'IA d'Enunclic est utilisée."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "chatgpt_available": {
+            "type": "boolean",
+            "description": "Faux si cette installation ne propose pas la connexion à ChatGPT."
+          }
+        }
+      },
       "Answer": {
         "type": "object",
         "required": [
@@ -2185,6 +2358,65 @@
         },
         "additionalProperties": false
       },
+      "ChatGptModel": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "ChatGptStatus": {
+        "type": "object",
+        "description": "Ce que l'utilisateur voit de sa connexion.",
+        "required": [
+          "expired",
+          "models"
+        ],
+        "properties": {
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expired": {
+            "type": "boolean",
+            "description": "La session a pris fin chez OpenAI, il faut se reconnecter."
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatGptModel"
+            }
+          }
+        }
+      },
+      "Connection": {
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Page de connexion d'OpenAI, à ouvrir dans un onglet."
+          }
+        }
+      },
       "ConsentDecision": {
         "type": "object",
         "required": [
@@ -2210,6 +2442,7 @@
         "type": "string",
         "enum": [
           "ai_processing",
+          "openai_processing",
           "offer_capture",
           "email_alerts"
         ]
@@ -2350,6 +2583,18 @@
           }
         },
         "additionalProperties": false
+      },
+      "Disconnection": {
+        "type": "object",
+        "required": [
+          "confirmed"
+        ],
+        "properties": {
+          "confirmed": {
+            "type": "boolean",
+            "description": "Faux si OpenAI n'a pas confirmé : l'utilisateur peut retirer l'accès depuis ChatGPT."
+          }
+        }
       },
       "EditedVersion": {
         "type": "object",
@@ -3111,6 +3356,18 @@
           "confirmed_facts",
           "job_titles"
         ]
+      },
+      "ModelChoice": {
+        "type": "object",
+        "required": [
+          "model"
+        ],
+        "properties": {
+          "model": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
       },
       "NewApplication": {
         "type": "object",

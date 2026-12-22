@@ -54,6 +54,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai/chatgpt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["choose"];
+        post?: never;
+        delete: operations["disconnect"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai/chatgpt/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Commence une connexion. L'utilisateur s'identifie ensuite chez OpenAI, jamais ici. */
+        post: operations["connect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/applications": {
         parameters: {
             query?: never;
@@ -580,6 +629,11 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AiView: {
+            chatgpt?: components["schemas"]["ChatGptStatus"] | null;
+            /** @description Faux si cette installation ne propose pas la connexion à ChatGPT. */
+            chatgpt_available: boolean;
+        };
         Answer: {
             /** @description Absente si le profil ne permet pas de répondre. */
             answer?: string | null;
@@ -647,6 +701,22 @@ export interface components {
             /** @description Adresse de la page affichée. Elle détermine le site. */
             url: string;
         };
+        ChatGptModel: {
+            id: string;
+            name: string;
+        };
+        /** @description Ce que l'utilisateur voit de sa connexion. */
+        ChatGptStatus: {
+            email?: string | null;
+            /** @description La session a pris fin chez OpenAI, il faut se reconnecter. */
+            expired: boolean;
+            model?: string | null;
+            models: components["schemas"]["ChatGptModel"][];
+        };
+        Connection: {
+            /** @description Page de connexion d'OpenAI, à ouvrir dans un onglet. */
+            url: string;
+        };
         ConsentDecision: {
             granted: boolean;
             purpose: components["schemas"]["ConsentPurpose"];
@@ -654,7 +724,7 @@ export interface components {
             text_version: string;
         };
         /** @enum {string} */
-        ConsentPurpose: "ai_processing" | "offer_capture" | "email_alerts";
+        ConsentPurpose: "ai_processing" | "openai_processing" | "offer_capture" | "email_alerts";
         ConsentView: {
             /** @description Vrai seulement si l'accord porte sur le texte actuel. */
             active: boolean;
@@ -690,6 +760,10 @@ export interface components {
         DeleteAccount: {
             /** Format: password */
             password: string;
+        };
+        Disconnection: {
+            /** @description Faux si OpenAI n'a pas confirmé : l'utilisateur peut retirer l'accès depuis ChatGPT. */
+            confirmed: boolean;
         };
         EditedVersion: {
             /** @description Une réponse par question, dans l'ordre. */
@@ -912,6 +986,9 @@ export interface components {
          * @enum {string}
          */
         MissingStep: "ai_consent" | "confirmed_facts" | "job_titles";
+        ModelChoice: {
+            model: string;
+        };
         NewApplication: {
             /** Format: uuid */
             offer_id: string;
@@ -1165,6 +1242,126 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExportView"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiView"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    choose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelChoice"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    disconnect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Disconnection"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    connect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Connection"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             404: {

@@ -6,10 +6,11 @@ use std::{net::SocketAddr, time::Duration};
 
 use enunclic_infra::{
     MIGRATOR,
+    chatgpt::ChatGpt,
     crypto::Keyring,
     export,
     mail::{Mail, Mailer},
-    settings::ApiSettings,
+    settings::{ApiSettings, ChatGptSettings},
     store::account::purge_expired,
 };
 use reqwest::{Client, Method, StatusCode};
@@ -37,7 +38,11 @@ impl Server {
         Self::with_limit(pool, 1000).await
     }
 
-    async fn with_limit(pool: PgPool, auth_requests_per_minute: u32) -> Self {
+    async fn with_limit(pool: PgPool, limit: u32) -> Self {
+        Self::build(pool, limit, None).await
+    }
+
+    async fn build(pool: PgPool, auth_requests_per_minute: u32, chatgpt: Option<ChatGpt>) -> Self {
         let mailer = Mailer::capture();
         let settings = ApiSettings {
             http_addr: SocketAddr::from(([127, 0, 0, 1], 0)),
@@ -51,7 +56,8 @@ impl Server {
             inbound_domain: "alertes.exemple.fr".to_owned(),
             inbound_secret: Some(INBOUND_SECRET.to_owned().into()),
         };
-        let app = enunclic_api::build(pool.clone(), keyring(), mailer.clone(), &settings).unwrap();
+        let app = enunclic_api::build(pool.clone(), keyring(), mailer.clone(), chatgpt, &settings)
+            .unwrap();
         let listener = tokio::net::TcpListener::bind(settings.http_addr)
             .await
             .unwrap();
@@ -525,12 +531,12 @@ async fn export_then_delete_everything(pool: PgPool) {
     let tables: Vec<String> = sqlx::query_scalar(
         "SELECT table_name::text FROM information_schema.tables
          WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
-           AND table_name NOT IN ('_sqlx_migrations', 'account_deletions')",
+           AND table_name NOT IN ('_sqlx_migrations', 'account_deletions', 'installation')",
     )
     .fetch_all(&server.pool)
     .await
     .unwrap();
-    assert_eq!(tables.len(), 25);
+    assert_eq!(tables.len(), 27);
     for table in tables {
         let rows: i64 =
             sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT count(*) FROM {table}")))
@@ -898,4 +904,65 @@ async fn answers_are_remembered_then_forgotten(pool: PgPool) {
     let remove = || server.call(Method::DELETE, &path, t, Value::Null);
     assert_eq!(remove().await.0, 204);
     assert_eq!(remove().await.0, 404);
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn chatgpt_is_connected_only_after_consent(pool: PgPool) {
+    // Désactivé par défaut : une version hébergée a besoin de l'accord d'OpenAI.
+    let closed = Server::start(pool.clone()).await;
+    let session = closed.sign_up(EMAIL).await;
+    let t = token(&session);
+    let connect = "/ai/chatgpt/connect";
+    let (_, ai) = closed.get("/ai", t).await;
+    assert_eq!(ai, json!({ "chatgpt_available": false, "chatgpt": null }));
+    let refused = closed.call(Method::POST, connect, t, Value::Null).await;
+    assert_eq!(refused.0, 404);
+
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+        .await
+        .unwrap();
+    let openai = format!("http://{}", listener.local_addr().unwrap());
+    let fake = fake_mistral::openai::router();
+    tokio::spawn(async move { axum::serve(listener, fake).await.unwrap() });
+    let chatgpt = ChatGpt::new(ChatGptSettings {
+        chatgpt_enabled: true,
+        chatgpt_callback_url: "http://127.0.0.1:1/auth/chatgpt/callback".into(),
+        chatgpt_auth_url: openai.clone(),
+        chatgpt_login_url: None,
+        chatgpt_api_url: format!("{openai}/v1"),
+        chatgpt_model: None,
+    })
+    .unwrap();
+    let server = Server::build(pool, 1000, chatgpt).await;
+    let refused = server.call(Method::POST, connect, t, Value::Null).await;
+    assert_eq!(refused.1["code"], "consent_required");
+    let (_, consents) = server.get("/consents", t).await;
+    let decide = |granted: bool| {
+        let body = json!({ "purpose": "openai_processing", "granted": granted,
+            "text_version": consents[1]["current_text_version"] });
+        server.call(Method::PUT, "/consents", t, body)
+    };
+    assert_eq!(decide(true).await.0, 200);
+
+    let (_, link) = server.call(Method::POST, connect, t, Value::Null).await;
+    let page = server.client.get(link["url"].as_str().unwrap()).send();
+    let html = page.await.unwrap().text().await.unwrap();
+    // Le retour prévu, mais sur le port de ce serveur d'essai.
+    let back = html.split('"').find(|part| part.contains("?code="));
+    let back = back.unwrap().replace("http://127.0.0.1:1", &server.base);
+    let answer = server.client.get(&back).send().await.unwrap();
+    assert_eq!(answer.status(), 200);
+    assert!(answer.text().await.unwrap().contains("est connecté"));
+    let again = server.client.get(&back).send().await.unwrap();
+    assert_eq!(again.status(), 400);
+
+    let (_, ai) = server.get("/ai", t).await;
+    assert_eq!(ai["chatgpt"]["model"], "gpt-fictif");
+    let archive = server.archive(t, server.user_id().await).await;
+    assert_eq!(archive["chatgpt_account"], "camille.chatgpt@exemple.fr");
+
+    // Retirer l'accord déconnecte.
+    assert_eq!(decide(false).await.0, 200);
+    let (_, ai) = server.get("/ai", t).await;
+    assert_eq!(ai["chatgpt"], Value::Null);
 }

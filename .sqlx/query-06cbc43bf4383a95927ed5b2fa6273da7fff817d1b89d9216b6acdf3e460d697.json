@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COALESCE(sum(input_tokens + output_tokens), 0) AS \"used!\" FROM llm_usage\n               WHERE user_id = $1 AND created_at > now() - interval '1 day'\n               AND NOT starts_with(model, $2)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "used!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "06cbc43bf4383a95927ed5b2fa6273da7fff817d1b89d9216b6acdf3e460d697"
+}

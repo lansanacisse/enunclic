@@ -31,3 +31,13 @@ export function siteOf(url: string): Site | null {
   const site = Object.keys(SITES).find((name) => host === name || host.endsWith(`.${name}`));
   return site ? (SITES[site] ?? null) : null;
 }
+
+/** Page de connexion d'OpenAI. Une adresse locale n'est admise que pour les essais. */
+export function isSignInPage(url: string): boolean {
+  try {
+    const { origin, protocol, hostname } = new URL(url);
+    return origin === 'https://auth.openai.com' || (protocol === 'http:' && hostname === '127.0.0.1');
+  } catch {
+    return false;
+  }
+}

@@ -9,11 +9,13 @@ import {
   requestExport,
   setConsent,
 } from '../lib/client';
+import { AiChoice } from './AiChoice';
 import { DAILY_SELECTION } from '../lib/features';
 import { ErrorNote, Field, Note, onSubmit, useAction, useLoad } from './kit';
 
 const PURPOSES: Record<Consent['purpose'], [string, string]> = {
   ai_processing: ['Analyse par l’IA', 'Lecture du CV, rédaction des lettres et des réponses. Votre nom et votre employeur sont masqués.'],
+  openai_processing: ['Votre compte ChatGPT', 'Les mêmes données, transmises à OpenAI.'],
   email_alerts: ['Lecture de vos alertes', 'Les alertes que vous transférez à votre adresse Enunclic. Le message n’est pas conservé.'],
   offer_capture: ['Enregistrement d’une offre', 'L’offre pour laquelle vous préparez une candidature, seulement quand vous cliquez.'],
 };
@@ -24,9 +26,10 @@ export function SettingsView(props: { consents: Consent[]; onChanged: () => Prom
   return (
     <>
       <h1>Réglages</h1>
+      <AiChoice consents={props.consents} onChanged={props.onChanged} />
       <section>
         <h2>Vos accords</h2>
-        {props.consents.filter((c) => DAILY_SELECTION || c.purpose !== 'email_alerts').map((consent) => (
+        {props.consents.filter((c) => c.purpose !== 'openai_processing' && (DAILY_SELECTION || c.purpose !== 'email_alerts')).map((consent) => (
           <label key={consent.purpose} class="switch">
             <input type="checkbox" checked={consent.active} disabled={busy}
               onChange={(event) => {

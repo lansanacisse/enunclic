@@ -182,7 +182,7 @@ async fn score_new_offers(pool: &PgPool, llm: &Llm, user: Uuid, person: &Person)
                 }))),
             })),
         };
-        let (score, model) = match llm.ask::<Score>(pool, user, &prompt).await {
+        let (score, model) = match llm.ask::<Score>(pool, &person.key, user, &prompt).await {
             Ok(reply) => reply,
             Err(InfraError::Llm(error)) if error.is_permanent() => {
                 tracing::warn!(%error, "offre non évaluée");

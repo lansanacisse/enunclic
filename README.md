@@ -12,7 +12,7 @@ Ce dépôt contient les étapes 1 à 4 :
 
 ## Lancer en local
 
-Il faut Docker avec Compose.
+Il faut Docker avec Compose. Sous Windows, installez Docker Desktop et lancez ces commandes dans Git Bash.
 
 ```sh
 ./scripts/init-env.sh        # crée .env avec des clés aléatoires

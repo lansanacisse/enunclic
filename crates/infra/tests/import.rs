@@ -38,6 +38,7 @@ async fn client(fake: &Fake) -> FranceTravail {
         ft_api_url: base,
     })
     .unwrap()
+    .unwrap()
 }
 
 fn criteria() -> Criteria {
@@ -244,6 +245,7 @@ async fn an_unreachable_service_is_reported() {
         ft_token_url: "http://127.0.0.1:1/token".into(),
         ft_api_url: "http://127.0.0.1:1".into(),
     })
+    .unwrap()
     .unwrap();
     let error = client
         .search(&Search {

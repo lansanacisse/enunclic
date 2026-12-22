@@ -23,6 +23,8 @@ const SPACING: Duration = Duration::from_millis(125);
 
 #[derive(Debug, Error)]
 pub enum FranceTravailError {
+    #[error("client HTTPS impossible à créer, certificats racine absents ?")]
+    Client,
     #[error("identifiants refusés")]
     Credentials,
     #[error("réponse {0}")]
@@ -74,22 +76,25 @@ struct Token {
 
 impl FranceTravail {
     /// `None` si les identifiants ne sont pas configurés.
-    #[must_use]
-    pub fn new(settings: FranceTravailSettings) -> Option<Self> {
+    pub fn new(settings: FranceTravailSettings) -> Result<Option<Self>> {
+        let (Some(id), Some(secret)) = (settings.ft_client_id, settings.ft_client_secret) else {
+            return Ok(None);
+        };
+        // Échoue notamment si le système n'a pas de certificats racine.
         let http = Client::builder()
             .timeout(Duration::from_secs(20))
             .user_agent("Jobless/0.1")
             .build()
-            .ok()?;
-        Some(Self(Arc::new(Inner {
+            .map_err(|_| FranceTravailError::Client)?;
+        Ok(Some(Self(Arc::new(Inner {
             http,
-            id: settings.ft_client_id?,
-            secret: settings.ft_client_secret?,
+            id,
+            secret,
             token_url: settings.ft_token_url,
             api_url: settings.ft_api_url,
             token: Mutex::new(None),
             next_call: Mutex::new(Instant::now()),
-        })))
+        }))))
     }
 
     /// Offres publiées depuis un mois, les plus récentes d'abord.

@@ -59,7 +59,7 @@ async fn main() -> anyhow::Result<()> {
     let context = Arc::new(Shared {
         pool: store::connect(&database.database_url, database.database_pool).await?,
         keyring: Keyring::new(&keys.master_keys, &keys.email_hash_key)?,
-        france_travail: FranceTravail::new(france_travail),
+        france_travail: FranceTravail::new(france_travail)?,
     });
     let redis = apalis_redis::connect(worker.redis_url.expose_secret())
         .await

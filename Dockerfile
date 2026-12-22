@@ -9,6 +9,9 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
           target/release/fake-france-travail /usr/local/bin/
 
 FROM debian:bookworm-slim AS base
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
 RUN useradd --system --uid 10001 --no-create-home jobless
 USER 10001
 

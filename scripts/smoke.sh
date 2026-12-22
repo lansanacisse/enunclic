@@ -24,7 +24,7 @@ for _ in $(seq 20); do
   sleep 1
 done
 [ -n "$CODE" ] || fail "aucun code reçu par e-mail"
-call POST /auth/verify-email "$(echo "$ACCOUNT" | jq -c --arg c "$CODE" '. + {code:$c}')"
+call POST /auth/verify-email "$(printf '%s' "$ACCOUNT" | jq -c --arg c "$CODE" '. + {code:$c}')"
 TOKEN=$(call POST /auth/login "$ACCOUNT" | jq -r .access_token)
 echo "Compte créé et confirmé"
 
@@ -32,10 +32,10 @@ get() { curl -fsS "$API/v1$1" -H "authorization: Bearer $TOKEN"; }
 wait_for() { # chemin, filtre jq, valeur attendue, secondes au plus
   for _ in $(seq "$4"); do
     RESULT=$(get "$1")
-    [ "$(echo "$RESULT" | jq -r "$2")" = "$3" ] && return
+    [ "$(printf '%s' "$RESULT" | jq -r "$2")" = "$3" ] && return
     sleep 1
   done
-  echo "$RESULT" | jq . >&2
+  printf '%s' "$RESULT" | jq . >&2
   fail "$1 n'a pas atteint « $3 »"
 }
 
@@ -50,23 +50,23 @@ call PUT /criteria '{"job_titles":["Contrôleur de gestion"],"contract_types":["
 CV=$(curl -fsS "$API/v1/profile/cv" -H "authorization: Bearer $TOKEN" -H 'content-type: application/pdf' \
   --data-binary "@$(dirname "$0")/../crates/infra/tests/fixtures/cv-fictif.pdf" | jq -r .id)
 wait_for "/profile/cv/$CV" .status done 60
-for FACT in $(echo "$RESULT" | jq -r '.to_confirm[].id'); do
+for FACT in $(printf '%s' "$RESULT" | jq -r '.to_confirm[].id'); do
   call PATCH "/profile/facts/$FACT" '{"confirm":true}' >/dev/null
 done
-echo "CV lu, $(echo "$RESULT" | jq '.to_confirm | length') faits confirmés"
+echo "CV lu, $(printf '%s' "$RESULT" | jq '.to_confirm | length') faits confirmés"
 
 echo "Attente des offres et de la sélection du jour (quatre minutes au plus)"
 wait_for /selections/today .status ready 240
-echo "$RESULT" | jq -r '.items[] | "\(.rank). \(.score)/100  \(.offer.title), \(.offer.company // "entreprise non précisée")"'
-[ "$(echo "$RESULT" | jq '.items | length')" -eq 2 ] || fail "2 offres attendues"
+printf '%s' "$RESULT" | jq -r '.items[] | "\(.rank). \(.score)/100  \(.offer.title), \(.offer.company // "entreprise non précisée")"'
+[ "$(printf '%s' "$RESULT" | jq '.items | length')" -eq 2 ] || fail "2 offres attendues"
 
-OFFER=$(echo "$RESULT" | jq -r '.items[0].offer.id')
+OFFER=$(printf '%s' "$RESULT" | jq -r '.items[0].offer.id')
 APPLICATION=$(call POST /applications "$(jq -nc --arg o "$OFFER" '{offer_id:$o,questions:["Votre préavis ?"]}')" | jq -r .id)
 wait_for "/applications/$APPLICATION" .status to_review 60
-echo "$RESULT" | jq -e '.versions[0].findings == []' >/dev/null || fail "la lettre contient des inventions"
+printf '%s' "$RESULT" | jq -e '.versions[0].findings == []' >/dev/null || fail "la lettre contient des inventions"
 [ "$(curl -s -o /dev/null -w '%{http_code}' "$API/v1/applications/$APPLICATION/fill" -H "authorization: Bearer $TOKEN")" = 409 ] \
   || fail "le remplissage doit attendre l'approbation"
-LETTER=$(echo "$RESULT" | jq -r '.versions[0].id')
+LETTER=$(printf '%s' "$RESULT" | jq -r '.versions[0].id')
 call POST "/applications/$APPLICATION/approve" "$(jq -nc --arg v "$LETTER" '{version_id:$v}')" >/dev/null
 get "/applications/$APPLICATION/fill" | jq -r .letter
 call POST "/applications/$APPLICATION/sent" '{}' | jq -e '.status == "sent"' >/dev/null

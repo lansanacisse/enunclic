@@ -26,7 +26,7 @@ export function ApplicationList({ onOpen }: { onOpen: (id: string) => void }) {
   return (
     <>
       <h1>Candidatures</h1>
-      {!list.length && <Note>Aucune candidature pour l’instant. Préparez-en une depuis les offres du jour.</Note>}
+      {!list.length && <Note>Aucune candidature pour l’instant. Ouvrez une offre, puis cliquez sur l’icône d’Enunclic.</Note>}
       {groups.map(([title, keep]) => {
         const items = list.filter(keep);
         return items.length ? (

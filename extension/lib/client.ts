@@ -1,5 +1,6 @@
 import type { Commune, Method, Problem, PublicPath, Reply, Request } from './protocol';
 import type { components } from './schema';
+import { toBase64 } from './base64';
 
 type Schemas = components['schemas'];
 export type Profile = Schemas['ProfileView'];
@@ -14,6 +15,11 @@ export type Application = Schemas['ApplicationDetail'];
 export type ApplicationSummary = Schemas['ApplicationSummary'];
 export type Version = Schemas['Version'];
 export type CvImport = Schemas['ImportView'];
+export type Answer = Schemas['Answer'];
+export type Question = Schemas['Question'];
+export type FillData = Schemas['FillView'];
+export type SavedAnswer = Schemas['SavedAnswer'];
+export type CapturedOffer = Schemas['CapturedOffer'];
 export type Alias = Schemas['InboundAlias'];
 export type ExportState = Schemas['ExportView'];
 
@@ -62,15 +68,10 @@ export const getCriteria = () =>
 export const setCriteria = (criteria: Criteria) =>
   api<{ criteria: Criteria }>('PUT', '/criteria', criteria).then((view) => view.criteria);
 
-export const uploadCv = async (file: File) => {
-  // Un message ne transporte que du texte dans Chrome : on garde la même forme partout.
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  }
-  return ask<{ id: string }>({ type: 'upload-cv', base64: btoa(binary) });
-};
+export const uploadCv = async (file: File) =>
+  ask<{ id: string }>({ type: 'upload-cv', base64: toBase64(new Uint8Array(await file.arrayBuffer())) });
+/** CV en base64, gardé le temps de le joindre. */
+export const getCvFile = () => ask<string>({ type: 'cv-file' });
 export const getCvImport = (id: string) => api<CvImport>('GET', `/profile/cv/${id}`);
 
 export const getToday = () => api<Today>('GET', '/selections/today');
@@ -79,7 +80,20 @@ export const decide = (rank: number, decision: 'kept' | 'rejected') =>
 
 export const getApplications = () => api<ApplicationSummary[]>('GET', '/applications');
 export const getApplication = (id: string) => api<Application>('GET', `/applications/${id}`);
-export const prepare = (offer_id: string) => api<{ id: string }>('POST', '/applications', { offer_id });
+export const captureOffer = (offer: CapturedOffer) => api<{ id: string }>('POST', '/offers/capture', offer);
+export const prepare = (offer_id: string, questions: Question[] = []) =>
+  api<{ id: string }>('POST', '/applications', { offer_id, questions });
+export const addQuestions = (id: string, questions: Question[]) =>
+  api<Application>('POST', `/applications/${id}/questions`, { questions });
+export const giveAnswer = (id: string, question: string, answer: string | null) =>
+  api<Application>('POST', `/applications/${id}/answers`, { answers: [{ question, answer }] });
+export const revise = (id: string, instruction: string) =>
+  api<Application>('POST', `/applications/${id}/revise`, { instruction });
+export const getFill = (id: string) => api<FillData>('GET', `/applications/${id}/fill`);
+export const getSavedAnswers = () => api<SavedAnswer[]>('GET', '/profile/answers');
+export const saveAnswer = (question: string, answer: string) =>
+  api<null>('POST', '/profile/answers', { question, answer });
+export const removeSavedAnswer = (id: string) => api<null>('DELETE', `/profile/answers/${id}`);
 export const saveVersion = (id: string, letter: string, answers: (string | null)[]) =>
   api<Application>('POST', `/applications/${id}/versions`, { letter, answers });
 export const approve = (id: string, version_id: string, confirm_findings: boolean) =>

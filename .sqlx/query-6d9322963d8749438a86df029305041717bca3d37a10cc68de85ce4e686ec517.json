@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, content_enc FROM saved_answers WHERE user_id = $1 ORDER BY updated_at DESC, id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "saved_answers",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "content_enc",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "saved_answers",
+            "name": "content_enc"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "6d9322963d8749438a86df029305041717bca3d37a10cc68de85ce4e686ec517"
+}

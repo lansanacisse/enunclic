@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { getConsents, getCriteria, getProfile, isSignedIn } from '../lib/client';
+import { DAILY_SELECTION } from '../lib/features';
+import { AgentView } from './Agent';
 import { ApplicationList, ApplicationView } from './Applications';
 import { Auth } from './Auth';
 import { Onboarding, nextStep } from './Onboarding';
@@ -7,6 +9,7 @@ import { ProfileView } from './Profile';
 import { SettingsView } from './Settings';
 import { TodayView } from './Today';
 import { ErrorNote, Loading, onSignedOut, useLoad } from './kit';
+import { onTarget } from '../lib/tab';
 
 const HOSTS = { origins: [`${new URL(__API_URL__).protocol}//${new URL(__API_URL__).hostname}/*`] };
 
@@ -44,15 +47,23 @@ const load = async () => {
   return { profile, criteria, consents };
 };
 
-const TABS = [['today', 'Offres'], ['applications', 'Candidatures'], ['profile', 'Profil'], ['settings', 'Réglages']] as const;
-type Tab = (typeof TABS)[number][0];
+type Tab = 'agent' | 'today' | 'applications' | 'profile' | 'settings';
+const TABS: [Tab, string][] = [
+  ['agent', 'Postuler'],
+  ...(DAILY_SELECTION ? [['today', 'Offres'] satisfies [Tab, string]] : []),
+  ['applications', 'Candidatures'],
+  ['profile', 'Profil'],
+  ['settings', 'Réglages'],
+];
 
 function Home(props: { onSignedOut: () => void }) {
   const { value, problem, reload, setValue } = useLoad(load, 'home');
-  const [tab, setTab] = useState<Tab>('today');
+  const [tab, setTab] = useState<Tab>('agent');
   const [application, setApplication] = useState<string | null>(null);
   const refresh = async () => setValue(await load());
   useEffect(() => window.scrollTo(0, 0), [tab, application]);
+  // Un clic sur l'icône parle toujours de la page affichée.
+  useEffect(() => onTarget(() => { setApplication(null); setTab('agent'); }), []);
 
   if (problem) return <main><ErrorNote problem={problem} retry={reload} /></main>;
   if (!value) return <Loading />;
@@ -80,6 +91,8 @@ function Home(props: { onSignedOut: () => void }) {
       <main>
         {application ? (
           <ApplicationView id={application} onBack={() => setApplication(null)} />
+        ) : tab === 'agent' ? (
+          <AgentView profile={value.profile} consents={value.consents} onChanged={refresh} />
         ) : tab === 'today' ? (
           <TodayView onOpen={setApplication} />
         ) : tab === 'applications' ? (

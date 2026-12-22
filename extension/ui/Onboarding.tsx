@@ -1,4 +1,5 @@
 import { type Consent, type Criteria, type Profile, setConsent } from '../lib/client';
+import { DAILY_SELECTION } from '../lib/features';
 import { CriteriaForm, CvUpload, Facts, IdentityForm } from './Profile';
 import { ErrorNote, useAction } from './kit';
 
@@ -9,13 +10,13 @@ export function nextStep(profile: Profile, criteria: Criteria, consents: Consent
   // L'identité et l'employeur d'abord : ils servent à masquer le CV avant l'envoi à l'IA.
   if (!profile.identity.first_name || !profile.identity.last_name) return 'identity';
   if (!consents.some((c) => c.purpose === 'ai_processing' && c.active)) return 'consent';
-  if (!criteria.job_titles.length) return 'criteria';
+  if (DAILY_SELECTION && !criteria.job_titles.length) return 'criteria';
   if (!profile.facts.length) return 'cv';
   if (!profile.facts.some((fact) => fact.confirmed_at)) return 'review';
   return null;
 }
 
-const STEPS: Step[] = ['identity', 'consent', 'criteria', 'cv', 'review'];
+const STEPS: Step[] = ['identity', 'consent', ...(DAILY_SELECTION ? ['criteria' as const] : []), 'cv', 'review'];
 const TITLES: Record<Step, string> = {
   identity: 'Qui êtes-vous ?',
   consent: 'Votre accord pour l’IA',
@@ -62,14 +63,16 @@ function AiConsent({ consents, onDone }: { consents: Consent[]; onDone: () => Pr
   return (
     <>
       <p>
-        Pour lire votre CV, évaluer les offres et rédiger vos lettres, Enunclic transmet des données à un modèle de
+        Pour lire votre CV, rédiger vos lettres et répondre aux questions des formulaires, Enunclic transmet des données à un modèle de
         langage traité en Europe.
       </p>
       <dl class="terms">
         <dt>Transmis</dt>
-        <dd>Le texte de votre CV, votre parcours et les offres examinées.</dd>
+        <dd>Le texte de votre CV, votre parcours, l’offre choisie et les questions du formulaire.</dd>
         <dt>Masqué avant l’envoi</dt>
         <dd>Votre nom, votre employeur actuel, votre e-mail, votre téléphone et vos liens.</dd>
+        <dt>Jamais transmis</dt>
+        <dd>Les questions sur la santé, l’âge, la nationalité ou la famille. Elles vous sont posées, et leurs réponses ne sont pas conservées.</dd>
         <dt>Jamais automatique</dt>
         <dd>Aucune candidature n’est envoyée sans que vous l’ayez relue et envoyée vous-même.</dd>
       </dl>

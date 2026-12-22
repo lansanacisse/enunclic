@@ -8,9 +8,11 @@ export default defineConfig({
   manifestVersion: 3,
   manifest: ({ browser }) => ({
     name: 'Enunclic',
-    description: 'Chaque matin, une courte sélection d’offres et une candidature à relire.',
-    action: { default_title: 'Ouvrir Enunclic' },
-    permissions: ['storage'],
+    description: 'Prépare votre candidature à partir de votre CV et remplit le formulaire. Vous relisez et vous envoyez.',
+    // Le clic sur l'icône donne accès à l'onglet affiché, et à lui seul.
+    action: { default_title: 'Ouvrir Enunclic sur cette page', ...(browser === 'firefox' && { default_area: 'navbar' }) },
+    commands: { _execute_action: { suggested_key: { default: 'Alt+Shift+E' } } },
+    permissions: ['storage', 'activeTab', 'scripting'],
     // Un motif d'adresse ne peut pas contenir de port : le navigateur le refuse.
     host_permissions: [`${api.protocol}//${api.hostname}/*`],
     content_security_policy: {
@@ -31,7 +33,7 @@ export default defineConfig({
         strict_min_version: '140.0',
         // Données envoyées au serveur Enunclic, annoncées par Firefox à l'installation.
         data_collection_permissions: {
-          required: ['personallyIdentifyingInfo', 'authenticationInfo', 'locationInfo'],
+          required: ['personallyIdentifyingInfo', 'authenticationInfo', 'locationInfo', 'websiteContent'],
         },
       } as object,
     } }),

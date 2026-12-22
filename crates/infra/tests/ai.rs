@@ -8,6 +8,7 @@ use enunclic_domain::{
     criteria::{Criteria, PrivateCriteria},
     fact_check::FindingKind,
     profile::{FactContent, Identity},
+    question::Question,
 };
 use enunclic_infra::{
     MIGRATOR,
@@ -130,6 +131,13 @@ async fn confirm_all(pool: &PgPool, candidate: &Candidate) {
         store::facts::change(pool, &candidate.key, candidate.id, fact.id, change)
             .await
             .unwrap();
+    }
+}
+
+fn question(label: &str, options: &[&str]) -> Question {
+    Question {
+        label: label.to_owned(),
+        options: options.iter().map(|o| (*o).to_owned()).collect(),
     }
 }
 
@@ -318,8 +326,8 @@ async fn an_application_goes_from_draft_to_sent(pool: PgPool) {
     let (camille, offer) = ready(&pool, &llm).await;
     let (key, user) = (&camille.key, camille.id);
     let questions = [
-        "Quel est votre préavis ?".to_owned(),
-        "Votre parcours ?".to_owned(),
+        question("Quel est votre préavis ?", &[]),
+        question("Votre parcours ?", &[]),
     ];
     let id = applications::request(&pool, key, user, offer, &questions)
         .await
@@ -467,7 +475,7 @@ async fn remaining_inventions_must_be_confirmed(pool: PgPool) {
     let llm = llm().await;
     let (camille, offer) = ready(&pool, &llm).await;
     let (key, user) = (&camille.key, camille.id);
-    let questions = ["Question incorrigible".to_owned()];
+    let questions = [question("Question incorrigible", &[])];
     let id = applications::request(&pool, key, user, offer, &questions)
         .await
         .unwrap()
@@ -581,7 +589,12 @@ async fn nothing_sent_to_the_model_names_the_candidate(pool: PgPool) {
     selection::run(&pool, &keyring(), &llm, camille.id)
         .await
         .unwrap();
-    let id = applications::request(&pool, &camille.key, camille.id, offer, &[])
+    let asked = [
+        question("Êtes-vous en situation de handicap ?", &[]),
+        question("Votre salaire actuel", &[]),
+        question("Pourquoi quitter Tissages Fictifs ?", &[]),
+    ];
+    let id = applications::request(&pool, &camille.key, camille.id, offer, &asked)
         .await
         .unwrap()
         .unwrap();
@@ -596,7 +609,181 @@ async fn nothing_sent_to_the_model_names_the_candidate(pool: PgPool) {
         "tissages fictifs",
         "06 12 34 56 78",
         "@exemple.fr",
+        "handicap",
+        "votre salaire actuel",
     ] {
         assert!(!sent.contains(private), "{private} a été transmis");
     }
+}
+
+async fn detail(pool: &PgPool, who: &Candidate, id: Uuid) -> applications::ApplicationDetail {
+    applications::detail(pool, &who.key, who.id, id)
+        .await
+        .unwrap()
+        .unwrap()
+}
+
+/// L'offre d'abord, le formulaire ensuite : c'est le parcours normal sur un site d'emploi.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn a_form_found_later_completes_the_application(pool: PgPool) {
+    let llm = llm().await;
+    let (camille, offer) = ready(&pool, &llm).await;
+    let (key, user) = (&camille.key, camille.id);
+    assert!(
+        store::answers::save(&pool, key, user, "Préavis".into(), "Trois mois".into())
+            .await
+            .unwrap()
+    );
+    assert!(
+        !store::answers::save(
+            &pool,
+            key,
+            user,
+            "Avez-vous une RQTH ?".into(),
+            "Oui".into()
+        )
+        .await
+        .unwrap(),
+        "une réponse sur la santé n'est jamais retenue"
+    );
+    let id = applications::request(&pool, key, user, offer, &[])
+        .await
+        .unwrap()
+        .unwrap();
+    applications::generate(&pool, &keyring(), &llm, id)
+        .await
+        .unwrap();
+    let letter = detail(&pool, &camille, id).await.versions[0].letter.clone();
+
+    let form = vec![
+        question("Durée de votre préavis *", &[]),
+        question("Prétentions salariales", &[]),
+        question("Êtes-vous en situation de handicap ?", &["Oui", "Non"]),
+        question("Quel ERP maîtrisez-vous ?", &[]),
+        question("Niveau de management", &["Équipe", "Projet"]),
+        question("Un choix hors liste", &["Oui", "Non"]),
+    ];
+    assert_eq!(
+        applications::add_questions(&pool, key, user, id, form.clone())
+            .await
+            .unwrap(),
+        Ok(true)
+    );
+    applications::generate(&pool, &keyring(), &llm, id)
+        .await
+        .unwrap();
+    let now = detail(&pool, &camille, id).await;
+    assert_eq!(now.summary.status, "to_review");
+    assert_eq!(now.versions[0].letter, letter, "la lettre est gardée");
+    let answers: Vec<Option<&str>> = now.versions[0]
+        .answers
+        .iter()
+        .map(|a| a.answer.as_deref())
+        .collect();
+    assert_eq!(
+        answers,
+        [Some("Trois mois"), None, None, None, Some("Équipe"), None]
+    );
+    assert!(now.versions[0].answers[2].private);
+    assert_eq!(
+        applications::add_questions(&pool, key, user, id, form)
+            .await
+            .unwrap(),
+        Ok(false),
+        "le même formulaire ne relance rien"
+    );
+
+    let give = |label: &str, text: &str| vec![(label.to_owned(), Some(text.to_owned()))];
+    assert_eq!(
+        applications::answer(
+            &pool,
+            key,
+            user,
+            id,
+            &give("Un choix hors liste", "Peut-être")
+        )
+        .await
+        .unwrap(),
+        Err(Refusal::UnknownChoice)
+    );
+    for (label, text) in [
+        ("Un choix hors liste", "non"),
+        ("Êtes-vous en situation de handicap ?", "Oui"),
+        ("Prétentions salariales", "62 000 €"),
+    ] {
+        applications::answer(&pool, key, user, id, &give(label, text))
+            .await
+            .unwrap()
+            .unwrap();
+    }
+    let now = detail(&pool, &camille, id).await;
+    let answers = &now.versions[0].answers;
+    assert_eq!(answers[5].answer.as_deref(), Some("Non"));
+    assert_eq!(answers[1].answer.as_deref(), Some("62 000 €"));
+    assert_eq!(answers[2].answer, None, "jamais enregistrée");
+    assert_eq!(now.versions[0].letter, letter);
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn an_instruction_rewrites_the_letter_within_the_facts(pool: PgPool) {
+    let llm = llm().await;
+    let (camille, offer) = ready(&pool, &llm).await;
+    let (key, user) = (&camille.key, camille.id);
+    let id = applications::request(&pool, key, user, offer, &[question("Prétentions ?", &[])])
+        .await
+        .unwrap()
+        .unwrap();
+    applications::generate(&pool, &keyring(), &llm, id)
+        .await
+        .unwrap();
+    let given = [("Prétentions ?".to_owned(), Some("60 000 €".to_owned()))];
+    applications::answer(&pool, key, user, id, &given)
+        .await
+        .unwrap()
+        .unwrap();
+    applications::revise(&pool, key, user, id, "J'ai 25 ans d'expérience sur SAP.")
+        .await
+        .unwrap()
+        .unwrap();
+    applications::generate(&pool, &keyring(), &llm, id)
+        .await
+        .unwrap();
+    let now = detail(&pool, &camille, id).await;
+    assert!(now.versions[0].letter.contains("Nouvelle version."));
+    assert_eq!(
+        now.versions[0].answers[0].answer.as_deref(),
+        Some("60 000 €")
+    );
+    let flagged = now.versions[0].findings.len();
+    assert!(flagged > 0, "une invention demandée est signalée aussi");
+
+    // Répondre à une question ne fait pas disparaître ce qui est signalé dans la lettre.
+    applications::answer(&pool, key, user, id, &given)
+        .await
+        .unwrap()
+        .unwrap();
+    let now = detail(&pool, &camille, id).await;
+    assert_eq!(now.versions[0].findings.len(), flagged);
+    assert_eq!(
+        applications::approve(&pool, key, user, id, now.versions[0].id, false)
+            .await
+            .unwrap(),
+        Err(Refusal::FindingsNotConfirmed)
+    );
+
+    // Un modèle en panne ne fait pas perdre la lettre.
+    let count = now.versions.len();
+    applications::revise(&pool, key, user, id, "Plus courte")
+        .await
+        .unwrap()
+        .unwrap();
+    applications::mark_failed(&pool, id, "ai_failed")
+        .await
+        .unwrap();
+    let now = detail(&pool, &camille, id).await;
+    assert_eq!(
+        (now.summary.status.as_str(), now.versions.len()),
+        ("to_review", count)
+    );
+    assert_eq!(now.summary.error_code.as_deref(), Some("ai_failed"));
 }

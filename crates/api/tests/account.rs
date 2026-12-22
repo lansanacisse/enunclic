@@ -530,7 +530,7 @@ async fn export_then_delete_everything(pool: PgPool) {
     .fetch_all(&server.pool)
     .await
     .unwrap();
-    assert_eq!(tables.len(), 24);
+    assert_eq!(tables.len(), 25);
     for table in tables {
         let rows: i64 =
             sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT count(*) FROM {table}")))
@@ -742,7 +742,17 @@ async fn a_displayed_offer_is_saved_only_with_consent(pool: PgPool) {
             .1["code"],
         "site_not_allowed"
     );
-    assert_eq!(send("https://exemple.fr/offre/1").await.0, 422);
+    assert_eq!(send("http://exemple.fr/offre/1").await.0, 422);
+    let closed = "https://www.linkedin.com/jobs/view/1";
+    assert_eq!(send(closed).await.1["code"], "site_not_allowed");
+    // Le site d'une entreprise est accepté, comme une annonce que l'utilisateur colle lui-même.
+    assert_eq!(send("https://exemple.fr/offre/1").await.0, 201);
+    let mut pasted = offer(closed);
+    pasted["pasted"] = json!(true);
+    let sent = server
+        .call(Method::POST, "/offers/capture", t, pasted)
+        .await;
+    assert_eq!(sent.0, 201);
 
     let archive = server.archive(t, server.user_id().await).await;
     assert_eq!(archive["private_offers"][0]["url"], APEC);
@@ -864,4 +874,28 @@ async fn a_cv_upload_is_checked(pool: PgPool) {
             .0,
         404
     );
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn answers_are_remembered_then_forgotten(pool: PgPool) {
+    let server = Server::start(pool).await;
+    let session = server.sign_up(EMAIL).await;
+    let t = token(&session);
+    let save = |question: &str, answer: &str| {
+        let body = json!({ "question": question, "answer": answer });
+        server.call(Method::POST, "/profile/answers", t, body)
+    };
+    assert_eq!(save("Préavis", "Un mois").await.0, 204);
+    assert_eq!(save("Votre préavis ?", "Trois mois").await.0, 204);
+    assert_eq!(save("Date de naissance", "1990").await.0, 422);
+    let (_, list) = server.get("/profile/answers", t).await;
+    assert_eq!(list.as_array().unwrap().len(), 1, "la dernière remplace");
+    assert_eq!(list[0]["answer"], "Trois mois");
+
+    let archive = server.archive(t, server.user_id().await).await;
+    assert_eq!(archive["saved_answers"][0]["answer"], "Trois mois");
+    let path = format!("/profile/answers/{}", list[0]["id"].as_str().unwrap());
+    let remove = || server.call(Method::DELETE, &path, t, Value::Null);
+    assert_eq!(remove().await.0, 204);
+    assert_eq!(remove().await.0, 404);
 }

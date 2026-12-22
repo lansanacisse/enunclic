@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT a.user_id, a.questions_enc, o.title AS \"title?\", o.company_name, o.location_label,\n             o.description AS \"description?\"\n           FROM applications a LEFT JOIN offers o ON o.id = a.offer_id\n           WHERE a.id = $1 AND a.status = 'preparing'",
+  "query": "SELECT a.user_id, a.questions_enc, a.instruction_enc, o.title AS \"title?\",\n             o.company_name, o.location_label, o.description AS \"description?\"\n           FROM applications a LEFT JOIN offers o ON o.id = a.offer_id\n           WHERE a.id = $1 AND a.status = 'preparing'",
   "describe": {
     "columns": [
       {
@@ -27,6 +27,17 @@
       },
       {
         "ordinal": 2,
+        "name": "instruction_enc",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "applications",
+            "name": "instruction_enc"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
         "name": "title?",
         "type_info": "Text",
         "origin": {
@@ -37,7 +48,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "company_name",
         "type_info": "Text",
         "origin": {
@@ -48,7 +59,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "location_label",
         "type_info": "Text",
         "origin": {
@@ -59,7 +70,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "description?",
         "type_info": "Text",
         "origin": {
@@ -81,8 +92,9 @@
       true,
       true,
       true,
+      true,
       true
     ]
   },
-  "hash": "3c8d4717f026ff02541c7cdf086a5880f104e8670989ddffb609a188374b9d7b"
+  "hash": "a269b50cd4916d44ffed28c312f25f0a2efe6c4248ab5b01b304c85c0bd1a1c3"
 }

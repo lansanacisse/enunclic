@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, letter_enc, answers_enc, fact_ids FROM application_versions\n         WHERE application_id = $1 ORDER BY version DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "application_versions",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "letter_enc",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "application_versions",
+            "name": "letter_enc"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "answers_enc",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "application_versions",
+            "name": "answers_enc"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "fact_ids",
+        "type_info": "UuidArray",
+        "origin": {
+          "Table": {
+            "table": "application_versions",
+            "name": "fact_ids"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "02fc148fb78cb1386372ec3f2e0a710161b1cdd6e37cefe65624f80dd3263bad"
+}

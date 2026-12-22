@@ -225,3 +225,10 @@ export const onSubmit = (action: () => void) => (event: Event) => {
   event.preventDefault();
   action();
 };
+
+/** Formulaire d'un seul champ : on lit la case elle-même, l'état peut avoir une frappe de retard. */
+export const onSubmitText = (action: (text: string) => void) => (event: Event) => {
+  event.preventDefault();
+  const field = (event.currentTarget as HTMLFormElement).querySelector<HTMLInputElement>('input, textarea, select');
+  action(field?.value ?? '');
+};

@@ -2,12 +2,14 @@
  * Parcours complet dans un vrai navigateur, contre l'environnement Docker Compose local.
  * BROWSER=firefox (par défaut) ou chrome. Les captures vont dans e2e/captures.
  */
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Builder, By, Key, until } from 'selenium-webdriver';
 import * as chrome from 'selenium-webdriver/chrome.js';
 import * as firefox from 'selenium-webdriver/firefox.js';
+import { HOST, PORT, openSite } from './site.mjs';
 
 const browser = process.env.BROWSER ?? 'firefox';
 const mail = process.env.MAIL_URL ?? 'http://localhost:8025';
@@ -21,8 +23,10 @@ async function open() {
   if (browser === 'chrome') {
     const path = resolve(root, '.output/chrome-mv3');
     const options = new chrome.Options().addArguments(
-      '--headless=new', '--no-sandbox', '--lang=fr', `--load-extension=${path}`,
+      '--no-sandbox', '--lang=fr', '--no-first-run', '--no-proxy-server', `--load-extension=${path}`,
+      `--host-resolver-rules=MAP ${HOST} 127.0.0.1, MAP www.apec.fr 127.0.0.1`,
     );
+    options.setAcceptInsecureCerts(true);
     if (process.env.CHROME_BINARY) options.setChromeBinaryPath(process.env.CHROME_BINARY);
     const driver = await new Builder().forBrowser('chrome').setChromeOptions(options).build();
     // Chrome tire l'identifiant d'une extension non publiée de son dossier.
@@ -34,7 +38,10 @@ async function open() {
   const options = new firefox.Options()
     .addArguments('-headless')
     .setPreference('extensions.webextensions.uuids', JSON.stringify({ 'enunclic@lansanacisse.github.io': uuid }))
+    .setPreference('network.dns.localDomains', `${HOST},www.apec.fr`)
+    .setPreference('network.proxy.type', 0)
     .setPreference('intl.accept_languages', 'fr');
+  options.setAcceptInsecureCerts(true);
   // Donne accès aux fonctions internes, nécessaires pour ouvrir une page d'extension.
   const service = new firefox.ServiceBuilder().addArguments('--allow-system-access');
   const driver = await new Builder().forBrowser('firefox').setFirefoxOptions(options).setFirefoxService(service).build();
@@ -43,6 +50,22 @@ async function open() {
   return { driver, base: `moz-extension://${uuid}` };
 }
 
+/**
+ * Clic sur l'icône d'Enunclic, qui donne accès à l'onglet affiché. Le pilote ne sait pas cliquer hors
+ * de la page : on tape le raccourci clavier au niveau du système, ou on passe par l'interface de Firefox.
+ */
+async function clickIcon() {
+  if (browser === 'chrome') {
+    execFileSync('xdotool', ['key', '--clearmodifiers', 'alt+shift+e']);
+  } else {
+    await driver.setContext(firefox.Context.CHROME);
+    await driver.findElement(By.id('enunclic_lansanacisse_github_io-BAP')).click();
+    await driver.setContext(firefox.Context.CONTENT);
+  }
+  await driver.sleep(1000);
+}
+
+const site = await openSite();
 const { driver, base } = await open();
 const quote = (text) => `'${text}'`;
 const wait = (locator, ms = 15_000) => driver.wait(until.elementLocated(locator), ms, `introuvable : ${locator}`);
@@ -90,7 +113,21 @@ const visit = async (page) => {
     return false;
   }, 15_000, `page non ouverte : ${url}`);
 };
+const says = (text) => By.xpath(`//*[contains(@class, 'says')][contains(., ${quote(text)})]`);
+const answer = async (question, text) => {
+  await wait(says(question));
+  const input = await wait(By.css('.ask form input, .ask form textarea'));
+  await input.sendKeys(Key.chord(Key.CONTROL, 'a'));
+  await input.sendKeys(text);
+  await click(button('Répondre'));
+};
+const cvPath = resolve(root, '../crates/infra/tests/fixtures/cv-fictif.pdf');
 const step = (text) => console.log(`- ${text}`);
+
+/** L'écran entier, pour voir le vrai panneau à côté de la page. Le pilote n'y a pas accès. */
+const screen = (name) => {
+  if (browser === 'chrome') execFileSync('import', ['-window', 'root', resolve(captures, `${name}.png`)]);
+};
 
 async function code() {
   for (let i = 0; i < 30; i++) {
@@ -132,76 +169,114 @@ try {
   await capture('03-accord');
   await click(button('J’accepte'));
 
-  await wait(heading('Que cherchez-vous'));
-  await (await field('Métier recherché')).sendKeys('Contrôleur de gestion', Key.ENTER);
-  await fill('Lieu', 'Lyon');
-  const suggestion = By.xpath("//ul[@class='suggestions']//button[contains(., 'Lyon')][contains(., '69')]");
-  // L'annuaire des communes est un service public : s'il est en panne, l'extension doit le dire et laisser continuer.
-  const outage = By.xpath("//*[contains(., 'La recherche de communes ne répond pas')]");
-  await driver.wait(async () => (await driver.findElements(suggestion)).length || (await driver.findElements(outage)).length, 30_000,
-    'ni commune proposée, ni panne annoncée');
-  if ((await driver.findElements(suggestion)).length) {
-    await click(suggestion);
-    step('commune trouvée');
-  } else step('annuaire des communes injoignable, panne annoncée, parcours poursuivi sans lieu');
-  await fill('Salaire minimum, brut annuel en euros', '58 000');
-  await capture('04-recherche');
-  await click(button('Continuer'));
-
   await wait(heading('Votre parcours'));
   await driver.findElement(By.css('input[type=file]'))
-    .sendKeys(resolve(root, '../crates/infra/tests/fixtures/cv-fictif.pdf'));
+    .sendKeys(cvPath);
   await wait(heading('Relisez votre parcours'), 60_000);
   await capture('05-relecture');
   await click(button('Tout est exact, confirmer'));
   step('CV lu, faits confirmés');
 
   await wait(By.css('.tabs'), 30_000);
+  await wait(says('cliquez sur mon icône'));
   await capture('06-attente');
-  await wait(By.css('.offer'), 300_000);
-  await wait(heading(new Date().toLocaleDateString('fr-FR', { month: 'long', timeZone: 'Europe/Paris' })));
-  await capture('07-offres');
-  const before = (await driver.findElements(By.css('.offer'))).length;
-  await click(By.xpath("(//button[normalize-space()='Écarter'])[last()]"));
-  await driver.wait(async () => (await driver.findElements(By.css('.offer'))).length === before - 1, 10_000);
-  step(`${before} offres proposées, une écartée`);
+  const agent = await driver.getWindowHandle();
 
+  // Un site qui l'interdit : rien n'est lu, l'annonce se colle.
+  await driver.switchTo().newWindow('tab');
+  const job = await driver.getWindowHandle();
+  await driver.get(`https://www.apec.fr:${PORT}/offre-fermee`);
+  await clickIcon();
+  screen('07-panneau');
+  await driver.switchTo().window(agent);
+  await wait(says('Les conditions d’Apec'));
+  await capture('07-site-ferme');
+  step('un site fermé n’est pas lu');
+
+  await driver.switchTo().window(job);
+  await driver.get(`https://${HOST}:${PORT}/offre?utm_source=essai`);
+  await clickIcon();
+  await driver.switchTo().window(agent);
+  await wait(says('J’ai lu cette page'));
+  const title = await field('Poste');
+  if ((await title.getAttribute('value')) !== 'Responsable du contrôle de gestion F/H') throw new Error('poste mal lu');
+  await capture('08-offre-lue');
   await click(button('Préparer ma candidature'));
-  await wait(button('Approuver cette lettre'), 60_000);
-  await capture('08-lettre');
-  await click(button('Modifier'));
-  const letter = await wait(By.id('lettre'));
-  // En deux envois : Firefox garde Ctrl enfoncée jusqu'à la fin du premier.
-  await letter.sendKeys(Key.chord(Key.CONTROL, Key.END));
-  await letter.sendKeys(' (relue)');
-  await click(button('Enregistrer'));
-  await wait(By.xpath("//*[@class='letter'][contains(., '(relue)')]"));
-  await click(button('Approuver cette lettre'));
-  await wait(button('Copier la lettre'));
-  await capture('09-approuvee');
+  await wait(By.css('.letter'), 60_000);
+  await wait(says('Ouvrez le formulaire'));
+  await capture('09-lettre');
+  step('offre lue, lettre rédigée');
+
+  await driver.switchTo().window(job);
+  await driver.findElement(By.linkText('Postuler')).click();
+  await wait(By.id('candidature'));
+  await clickIcon();
+  await driver.switchTo().window(agent);
+  await wait(says('Formulaire trouvé, 12 cases'));
+  await wait(says('Téléphone'), 30_000);
+  await capture('10-question');
+  await answer('Téléphone', '06 12 34 56 78');
+  await answer('Durée du préavis (en mois)', '2 ou 3 mois');
+  await wait(By.xpath("//*[contains(., 'Un seul nombre est attendu')]"));
+  await answer('Durée du préavis (en mois)', '3 mois');
+  await answer('Prétentions salariales (en euros)', '62 000 €');
+  await answer('Quel ERP maîtrisez-vous ?', 'Sage X3');
+  await wait(says('Êtes-vous en situation de handicap'));
+  await capture('11-question-privee');
+  await click(button('Non'));
+  step('questions posées une à une');
+
+  await wait(button('Remplir la page'));
+  await capture('12-pret');
+  // Une consigne, comme on la donnerait à quelqu'un.
+  const composer = await wait(By.css('.composer input'));
+  await composer.sendKeys('Insiste sur le management', Key.ENTER);
+  await wait(By.xpath("//*[@class='letter'][contains(., 'Insiste sur le management')]"), 60_000);
+  step('lettre réécrite sur demande');
+  await click(button('Remplir la page'));
+  await wait(says('J’ai rempli 10 cases'), 30_000);
+  await capture('13-rempli');
+
+  await driver.switchTo().window(job);
+  const seen = await driver.executeScript(`const v = (id) => document.getElementById(id).value;
+    return { prenom: v('p'), nom: v('n'), mail: v('e'), tel: v('t'), piege: v('site'), cv: document.getElementById('cv').files[0]?.name,
+      taille: document.getElementById('cv').files[0]?.size, lettre: v('l').includes('management'), preavis: v('pr'), salaire: v('s'), erp: v('erp'),
+      management: v('m'), handicap: document.querySelector('[name=h]:checked')?.value, accord: document.getElementById('ok').checked, envois: window.envois }`);
+  const expected = { prenom: 'Camille', nom: 'Exemple', mail: 'deja@exemple.fr', tel: '06 12 34 56 78', piege: '', cv: 'CV Camille Exemple.pdf',
+    taille: statSync(cvPath).size, lettre: true, preavis: '3', salaire: '62000', erp: 'Sage X3', management: 'a', handicap: '0', accord: false, envois: 0 };
+  for (const [key, value] of Object.entries(expected)) {
+    if (seen[key] !== value) throw new Error(`page mal remplie, ${key} : ${JSON.stringify(seen[key])} au lieu de ${JSON.stringify(value)}`);
+  }
+  await capture('14-page-remplie');
+  step('page remplie comme prévu, rien d’envoyé');
+
+  // Page rechargée : l'agent le voit au lieu de remplir au hasard.
+  await driver.navigate().refresh();
+  await driver.switchTo().window(agent);
+  await click(button('Relire la page'));
+  await wait(By.xpath("//button[normalize-space()='Remplir la page'] | //*[contains(@class, 'says')][contains(., 'cliquez sur mon icône')]"));
+
+  await driver.switchTo().window(job);
+  await clickIcon();
+  await driver.switchTo().window(agent);
+  await click(button('Remplir la page'));
+  await wait(says('J’ai rempli'), 30_000);
   await click(button('Je l’ai envoyée'));
-  await wait(heading('Et ensuite'));
-  // Une date se saisit différemment selon la langue du navigateur : on la pose directement.
-  await driver.executeScript(
-    "arguments[0].value = '2030-01-15'; arguments[0].dispatchEvent(new Event('input', { bubbles: true }))",
-    await field('Me relancer le'),
-  );
-  await click(button('Prévoir la relance'));
-  await wait(By.xpath("//*[contains(., 'Relance prévue le 15 janvier')]"));
-  await capture('10-envoyee');
-  step('lettre modifiée, approuvée, déclarée envoyée');
+  await wait(says('Candidature notée comme « Envoyée »'));
+  await capture('15-envoyee');
+  step('candidature déclarée envoyée');
 
   // La session survit à la fermeture du panneau.
   await visit('page.html');
   await click(button('Candidatures'));
   await wait(By.xpath("//*[contains(@class, 'status')][contains(., 'Envoyée')]"));
-  await capture('11-candidatures');
+  await capture('16-candidatures');
   await click(button('Profil'));
-  await wait(heading('Parcours'));
-  await capture('12-profil');
+  await wait(heading('Réponses retenues'));
+  await capture('17-profil');
   await click(button('Réglages'));
   await wait(heading('Vos accords'));
-  await capture('13-reglages');
+  await capture('18-reglages');
   await click(button('Supprimer mon compte'));
   await fill('Confirmez avec votre mot de passe', password);
   await click(button('Supprimer définitivement'));
@@ -210,6 +285,7 @@ try {
   console.log(`Parcours complet réussi dans ${browser}`);
 } catch (error) {
   await capture('echec').catch(() => {});
+  screen('echec-ecran');
   console.error(await driver.executeScript(
     'return [...document.querySelectorAll("input")].map((i) => `${i.type}=${i.type === "password" ? "" : i.value}`).join(" | ")',
   ).catch(() => ''));
@@ -217,4 +293,5 @@ try {
   throw error;
 } finally {
   await driver.quit();
+  site.close();
 }

@@ -1,4 +1,5 @@
 mod account;
+mod answers;
 mod applications;
 mod auth;
 mod consents;
@@ -74,6 +75,8 @@ pub fn private() -> OpenApiRouter<AppState> {
         .routes(routes!(profile::get_profile, profile::patch_profile))
         .routes(routes!(profile::add_fact))
         .routes(routes!(profile::change_fact, profile::remove_fact))
+        .routes(routes!(answers::list, answers::save))
+        .routes(routes!(answers::remove))
         .routes(routes!(criteria::get_criteria, criteria::put_criteria))
         .routes(routes!(consents::get_consents, consents::put_consent))
         .routes(routes!(cv::get_import))
@@ -83,6 +86,9 @@ pub fn private() -> OpenApiRouter<AppState> {
         .routes(routes!(applications::list, applications::create))
         .routes(routes!(applications::get, applications::change_status))
         .routes(routes!(applications::add_version))
+        .routes(routes!(applications::add_questions))
+        .routes(routes!(applications::answer))
+        .routes(routes!(applications::revise))
         .routes(routes!(applications::approve))
         .routes(routes!(applications::fill))
         .routes(routes!(applications::sent))

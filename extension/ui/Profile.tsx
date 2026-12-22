@@ -11,12 +11,15 @@ import {
   confirmFact,
   getCvImport,
   getProfile,
+  getSavedAnswers,
   removeFact,
+  removeSavedAnswer,
   searchCommunes,
   setCriteria,
   setIdentity,
   uploadCv,
 } from '../lib/client';
+import { DAILY_SELECTION } from '../lib/features';
 import type { Commune } from '../lib/protocol';
 import { describeFact, failure } from '../lib/text';
 import { Choices, ErrorNote, Field, Loading, Note, Submit, TagList, Tags, onSubmit, useAction, useLoad } from './kit';
@@ -64,7 +67,7 @@ export function IdentityForm(props: {
         <Field label="Nom" autocomplete="family-name" required value={last} onValue={setLast} />
       </div>
       <Field label="Employeur actuel" autocomplete="organization" value={employer} onValue={setEmployer}
-        hint="Ses offres ne vous seront jamais proposées, et son nom est masqué avant tout envoi à l’IA. Laissez vide si vous n’êtes pas en poste." />
+        hint="Son nom est masqué avant tout envoi à l’IA. Laissez vide si vous n’êtes pas en poste." />
       <div class="pair">
         <Field label="Téléphone" type="tel" autocomplete="tel" value={phone} onValue={setPhone} />
         <Field label="Ville" autocomplete="address-level2" value={city} onValue={setCity} />
@@ -394,6 +397,31 @@ function FactForm(props: {
   );
 }
 
+/** Réponses que l'utilisateur a demandé de retenir. */
+function SavedAnswers() {
+  const { value: list, setValue } = useLoad(getSavedAnswers, 'answers');
+  const { busy, problem, run } = useAction();
+  if (!list?.length) return null;
+  return (
+    <section>
+      <h2>Réponses retenues</h2>
+      <p class="hint">Proposées dans les prochains formulaires. Pour en changer une, répondez autrement la prochaine fois.</p>
+      <dl class="answers">
+        {list.map((item) => (
+          <div key={item.id}>
+            <dt>{item.question}</dt>
+            <dd>{item.answer}{' '}
+              <button type="button" class="link" disabled={busy}
+                onClick={() => run(async () => { await removeSavedAnswer(item.id); setValue(list.filter((other) => other !== item)); })}>Oublier</button>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <ErrorNote problem={problem} />
+    </section>
+  );
+}
+
 export function ProfileView({ criteria, onChanged }: { criteria: Criteria; onChanged: () => void }) {
   const { value: profile, problem, setValue, reload } = useLoad(getProfile, 'profile');
   const [saved, setSaved] = useState('');
@@ -414,10 +442,11 @@ export function ProfileView({ criteria, onChanged }: { criteria: Criteria; onCha
         <p class="hint">Vos éléments confirmés sont conservés. Les nouveaux seront à relire.</p>
         <CvUpload onRead={refresh} />
       </section>
-      <section>
+      <SavedAnswers />
+      {DAILY_SELECTION && <section>
         <h2>Recherche</h2>
         <CriteriaForm key={JSON.stringify(criteria)} criteria={criteria} onSaved={done('Recherche enregistrée.')} />
-      </section>
+      </section>}
       <section>
         <h2>Identité</h2>
         <IdentityForm key={JSON.stringify([profile.identity, criteria.private])} identity={profile.identity}

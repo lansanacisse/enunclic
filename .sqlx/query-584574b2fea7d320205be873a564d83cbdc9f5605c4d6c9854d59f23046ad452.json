@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT u.id FROM users u JOIN search_criteria c ON c.user_id = u.id\n           WHERE u.email_verified_at IS NOT NULL AND NOT c.paused AND cardinality(c.job_titles) > 0\n             AND u.last_seen_at > now() - interval '60 days'\n             AND extract(hour FROM now() AT TIME ZONE 'Europe/Paris') >= $1::int\n             AND NOT EXISTS (SELECT 1 FROM daily_selections s WHERE s.user_id = u.id\n               AND s.selection_date = (now() AT TIME ZONE 'Europe/Paris')::date)\n             AND EXISTS (SELECT 1 FROM profile_facts f\n               WHERE f.user_id = u.id AND f.confirmed_at IS NOT NULL)\n             AND EXISTS (SELECT 1 FROM offer_matches m\n               WHERE m.user_id = u.id AND m.rejected_by IS NULL)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "584574b2fea7d320205be873a564d83cbdc9f5605c4d6c9854d59f23046ad452"
+}

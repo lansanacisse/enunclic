@@ -106,7 +106,7 @@ utiliser en production avec un gestionnaire de secrets.
 | `ENUNCLIC_MISTRAL_WRITING_MODEL` | worker | Lettres, `mistral-medium-latest` par défaut |
 | `ENUNCLIC_SELECTION_FROM_HOUR` | worker | 5 par défaut, heure de Paris |
 | `ENUNCLIC_SELECTION_EVERY_MINUTES` | worker | 30 par défaut |
-| `ENUNCLIC_CAPTURE_SITES` | API | Sites autorisés : `apec` par défaut, `wttj` et `hellowork` possibles |
+| `ENUNCLIC_CAPTURE_SITES` | API | Sites dont les pages peuvent être lues avec leur accord : `apec`, `wttj`, `hellowork`. Aucun par défaut, l'utilisateur colle alors l'annonce |
 | `ENUNCLIC_INBOUND_DOMAIN` | API | Domaine des adresses de réception des alertes |
 | `ENUNCLIC_INBOUND_SECRET` | API | Secret du service d'e-mail entrant, 32 caractères au moins. Sans lui, réception fermée |
 | `ENUNCLIC_HTTP_ADDR` | API | `127.0.0.1:8080` par défaut |

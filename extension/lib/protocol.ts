@@ -7,6 +7,7 @@ export type Request =
   | { type: 'public'; path: PublicPath; body: unknown }
   | { type: 'api'; method: Method; path: string; body?: unknown }
   | { type: 'upload-cv'; base64: string }
+  | { type: 'cv-file' }
   | { type: 'communes'; query: string };
 
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';

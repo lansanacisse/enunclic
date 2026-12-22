@@ -61,7 +61,7 @@ printf '%s' "$RESULT" | jq -r '.items[] | "\(.rank). \(.score)/100  \(.offer.tit
 [ "$(printf '%s' "$RESULT" | jq '.items | length')" -eq 2 ] || fail "2 offres attendues"
 
 OFFER=$(printf '%s' "$RESULT" | jq -r '.items[0].offer.id')
-APPLICATION=$(call POST /applications "$(jq -nc --arg o "$OFFER" '{offer_id:$o,questions:["Votre préavis ?"]}')" | jq -r .id)
+APPLICATION=$(call POST /applications "$(jq -nc --arg o "$OFFER" '{offer_id:$o,questions:[{label:"Votre préavis ?"}]}')" | jq -r .id)
 wait_for "/applications/$APPLICATION" .status to_review 60
 printf '%s' "$RESULT" | jq -e '.versions[0].findings == []' >/dev/null || fail "la lettre contient des inventions"
 [ "$(curl -s -o /dev/null -w '%{http_code}' "$API/v1/applications/$APPLICATION/fill" -H "authorization: Bearer $TOKEN")" = 409 ] \

@@ -519,6 +519,124 @@
         ]
       }
     },
+    "/v1/inbound-alias": {
+      "get": {
+        "tags": [
+          "alerts"
+        ],
+        "operationId": "get_alias",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboundAlias"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "alerts"
+        ],
+        "summary": "Crée une adresse de réception, ou la remplace.",
+        "operationId": "create_alias",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboundAlias"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/offers/capture": {
+      "post": {
+        "tags": [
+          "offers"
+        ],
+        "summary": "Enregistre l'offre que l'utilisateur regarde, après un clic de sa part.\nElle n'est visible que de son compte.",
+        "operationId": "capture",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CapturedOffer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Captured"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/profile": {
       "get": {
         "tags": [
@@ -780,6 +898,79 @@
   },
   "components": {
     "schemas": {
+      "Captured": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "CapturedOffer": {
+        "type": "object",
+        "required": [
+          "url",
+          "title",
+          "description"
+        ],
+        "properties": {
+          "company": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "contract_type": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ContractType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "location": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "remote_mode": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RemoteMode",
+                "description": "Déduit du texte de l'annonce s'il est absent."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "salary": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Tel qu'affiché, par exemple « 45 - 55 k€ brut annuel »."
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "description": "Adresse de la page affichée. Elle détermine le site."
+          }
+        },
+        "additionalProperties": false
+      },
       "ConsentDecision": {
         "type": "object",
         "required": [
@@ -1363,6 +1554,32 @@
           }
         },
         "additionalProperties": false
+      },
+      "InboundAlias": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Adresse vers laquelle transférer ses alertes. Absente tant qu'elle n'est pas créée."
+          },
+          "created_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "forwarding_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Code reçu de Gmail pour activer un transfert automatique."
+          }
+        }
       },
       "LanguageLevel": {
         "type": "string",

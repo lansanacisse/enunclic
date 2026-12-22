@@ -5,6 +5,7 @@ use uuid::Uuid;
 use crate::{
     InfraError, Result,
     crypto::{Slot, UserKey},
+    matching,
 };
 
 fn slot(user: Uuid) -> Slot {
@@ -107,6 +108,14 @@ pub async fn replace(pool: &PgPool, key: &UserKey, user: Uuid, criteria: &Criter
         .execute(&mut *tx)
         .await?;
     }
+    // La version fait partie de la clé : un changement pendant un calcul en déclenche un autre.
+    let version = sqlx::query_scalar!(
+        "SELECT version FROM search_criteria WHERE user_id = $1",
+        user
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    matching::enqueue(&mut tx, user, &format!("criteria-{version}")).await?;
     tx.commit().await?;
     Ok(())
 }

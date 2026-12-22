@@ -1,0 +1,225 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, source_offer_id, url, title, company_name, sector_code,\n                 contract_type::text AS contract_type, remote_mode::text AS remote_mode,\n                 salary_min_eur, salary_max_eur, insee_code, location_label, lat, lon, description,\n                 published_at, source_updated_at, fingerprint\n               FROM offers o\n               WHERE o.id > $3 AND (o.owner_user_id IS NULL OR o.owner_user_id = $1)\n                 AND NOT EXISTS (SELECT 1 FROM offer_matches m WHERE m.offer_id = o.id\n                   AND m.user_id = $1 AND m.criteria_version = $2)\n               ORDER BY o.id LIMIT $4",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "offers",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "source_offer_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "offers",
+            "name": "source_offer_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "offers",
+            "name": "url"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "offers",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "company_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "offers",
+            "name": "company_name"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "sector_code",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "offers",
+            "name": "sector_code"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "contract_type",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "remote_mode",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "salary_min_eur",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "offers",
+            "name": "salary_min_eur"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "salary_max_eur",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "offers",
+            "name": "salary_max_eur"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "insee_code",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "offers",
+            "name": "insee_code"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "location_label",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "offers",
+            "name": "location_label"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "lat",
+        "type_info": "Float8",
+        "origin": {
+          "Table": {
+            "table": "offers",
+            "name": "lat"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "lon",
+        "type_info": "Float8",
+        "origin": {
+          "Table": {
+            "table": "offers",
+            "name": "lon"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "offers",
+            "name": "description"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "published_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "offers",
+            "name": "published_at"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "source_updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "offers",
+            "name": "source_updated_at"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
+        "name": "fingerprint",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "offers",
+            "name": "fingerprint"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      null,
+      null,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "7839dfc0d1daed980950159dc4c341aa997ec9f846b0bbd3506d8930b2f12cb9"
+}

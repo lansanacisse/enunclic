@@ -12,6 +12,10 @@ use crate::Result;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TaskKind {
     ExportAccount,
+    /// Sujet : l'import, dans `ingestion_runs`.
+    ImportOffers,
+    /// Sujet : le compte.
+    MatchOffers,
 }
 
 impl TaskKind {
@@ -19,12 +23,16 @@ impl TaskKind {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::ExportAccount => "export_account",
+            Self::ImportOffers => "import_offers",
+            Self::MatchOffers => "match_offers",
         }
     }
 
     #[must_use]
     pub fn parse(raw: &str) -> Option<Self> {
-        (raw == Self::ExportAccount.as_str()).then_some(Self::ExportAccount)
+        [Self::ExportAccount, Self::ImportOffers, Self::MatchOffers]
+            .into_iter()
+            .find(|kind| kind.as_str() == raw)
     }
 }
 
@@ -35,24 +43,26 @@ pub struct Pending {
     pub subject_id: Uuid,
 }
 
+/// Ajoute une tâche. Renvoie `false` si une tâche de même clé attend déjà.
 pub(crate) async fn enqueue(
     tx: &mut PgConnection,
-    user: Uuid,
+    user: Option<Uuid>,
     kind: TaskKind,
     subject: Uuid,
-) -> Result<()> {
-    sqlx::query!(
+    dedupe_key: &str,
+) -> Result<bool> {
+    let done = sqlx::query!(
         "INSERT INTO outbox (id, user_id, kind, subject_id, dedupe_key)
          VALUES ($1, $2, $3, $4, $5) ON CONFLICT (dedupe_key) DO NOTHING",
         Uuid::now_v7(),
         user,
         kind.as_str(),
         subject,
-        format!("{}:{subject}", kind.as_str())
+        dedupe_key
     )
     .execute(&mut *tx)
     .await?;
-    Ok(())
+    Ok(done.rows_affected() == 1)
 }
 
 /// Réserve les tâches nouvelles, ou restées sans réponse depuis deux minutes.
@@ -68,6 +78,14 @@ pub async fn claim(pool: &PgPool, limit: i64) -> Result<Vec<Pending>> {
     )
     .fetch_all(pool)
     .await?)
+}
+
+/// Signale qu'une tâche longue avance encore, pour qu'elle ne soit pas republiée.
+pub async fn touch(pool: &PgPool, id: Uuid) -> Result<()> {
+    sqlx::query!("UPDATE outbox SET published_at = now() WHERE id = $1", id)
+        .execute(pool)
+        .await?;
+    Ok(())
 }
 
 /// Rend une tâche que Redis n'a pas acceptée, pour un nouvel essai au prochain passage.

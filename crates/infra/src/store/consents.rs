@@ -1,4 +1,4 @@
-use jobless_domain::consent::ConsentPurpose;
+use jobless_domain::consent::{ConsentPurpose, is_active};
 use serde::Serialize;
 use sqlx::PgPool;
 use time::OffsetDateTime;
@@ -36,6 +36,15 @@ pub async fn history(pool: &PgPool, user: Uuid) -> Result<Vec<ConsentRecord>> {
     )
     .fetch_all(pool)
     .await?)
+}
+
+/// Vrai si l'accord donné porte sur le texte actuel.
+pub async fn has(pool: &PgPool, user: Uuid, purpose: ConsentPurpose) -> Result<bool> {
+    Ok(latest(pool, user)
+        .await?
+        .iter()
+        .find(|decision| decision.purpose == purpose.as_str())
+        .is_some_and(|decision| is_active(purpose, decision.granted, &decision.text_version)))
 }
 
 pub async fn record(

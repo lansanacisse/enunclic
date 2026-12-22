@@ -4,6 +4,8 @@ pub mod account;
 pub mod consents;
 pub mod criteria;
 pub mod facts;
+pub mod inbound;
+pub mod offers;
 pub mod profile;
 pub mod sessions;
 

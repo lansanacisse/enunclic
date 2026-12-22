@@ -1,4 +1,4 @@
-//! Couches communes : journal, en-têtes de sécurité, taille et durée maximales.
+//! Couches communes : journal, en-têtes de sécurité, durée maximale.
 
 use std::time::{Duration, Instant};
 
@@ -9,25 +9,22 @@ use axum::{
     middleware::{self, Next},
     response::Response,
 };
-use tower_http::{
-    limit::RequestBodyLimitLayer, set_header::SetResponseHeaderLayer, timeout::TimeoutLayer,
-};
+use tower_http::{set_header::SetResponseHeaderLayer, timeout::TimeoutLayer};
 use tracing::Instrument;
 use uuid::Uuid;
 
 use crate::{AppState, error::ApiError};
 
-const MAX_BODY: usize = 64 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(15);
 
 pub fn secure(router: Router<AppState>) -> Router<AppState> {
-    let mut router = router
-        .fallback(|| async { ApiError::NotFound })
-        .layer(RequestBodyLimitLayer::new(MAX_BODY))
-        .layer(TimeoutLayer::with_status_code(
-            StatusCode::SERVICE_UNAVAILABLE,
-            TIMEOUT,
-        ));
+    let mut router =
+        router
+            .fallback(|| async { ApiError::NotFound })
+            .layer(TimeoutLayer::with_status_code(
+                StatusCode::SERVICE_UNAVAILABLE,
+                TIMEOUT,
+            ));
     for (name, value) in [
         (header::CACHE_CONTROL, "no-store"),
         (

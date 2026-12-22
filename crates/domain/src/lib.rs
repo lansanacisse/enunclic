@@ -3,5 +3,8 @@
 pub mod account;
 pub mod consent;
 pub mod criteria;
+pub mod matching;
+pub mod offer;
 pub mod profile;
 pub mod session;
+pub mod text;

@@ -12,5 +12,6 @@ POSTGRES_PASSWORD=$(openssl rand -hex 16)
 JOBLESS_MASTER_KEYS=local:$(openssl rand -base64 32)
 JOBLESS_EMAIL_HASH_KEY=$(openssl rand -base64 32)
 JOBLESS_JWT_SECRET=$(openssl rand -hex 32)
+JOBLESS_INBOUND_SECRET=$(openssl rand -hex 32)
 ENV
 echo ".env créé"

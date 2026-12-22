@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO offers (id, owner_user_id, source, source_offer_id, url, title, company_name,\n             sector_code, contract_type, remote_mode, salary_min_eur, salary_max_eur, insee_code,\n             location_label, lat, lon, description, fingerprint, published_at, source_updated_at)\n           VALUES ($1, $2, $3::text::offer_source, $4, $5, $6, $7, $8, $9::text::contract_type,\n             $10::text::remote_mode, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)\n           ON CONFLICT (owner_user_id, source, source_offer_id) DO UPDATE SET\n             url = EXCLUDED.url, title = EXCLUDED.title, company_name = EXCLUDED.company_name,\n             sector_code = EXCLUDED.sector_code, contract_type = EXCLUDED.contract_type,\n             remote_mode = EXCLUDED.remote_mode, salary_min_eur = EXCLUDED.salary_min_eur,\n             salary_max_eur = EXCLUDED.salary_max_eur, insee_code = EXCLUDED.insee_code,\n             location_label = EXCLUDED.location_label, lat = EXCLUDED.lat, lon = EXCLUDED.lon,\n             description = EXCLUDED.description, fingerprint = EXCLUDED.fingerprint,\n             published_at = EXCLUDED.published_at, source_updated_at = EXCLUDED.source_updated_at,\n             last_seen_at = now()\n           RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "offers",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Int4",
+        "Int4",
+        "Text",
+        "Text",
+        "Float8",
+        "Float8",
+        "Text",
+        "Bytea",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "3f23f48c84d4c736029beaf231d3dac4614270cc3b8ba5f3adb06123e1ba4113"
+}

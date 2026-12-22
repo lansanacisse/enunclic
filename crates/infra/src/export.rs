@@ -12,8 +12,9 @@ use zeroize::Zeroizing;
 use crate::{
     Result,
     crypto::{Keyring, Slot, UserKey},
+    matching::{self, MatchSummary},
     outbox,
-    store::{self, consents::ConsentRecord, facts::Fact},
+    store::{self, consents::ConsentRecord, facts::Fact, offers::OfferSummary},
 };
 
 #[derive(Serialize)]
@@ -26,6 +27,10 @@ struct Archive {
     identity: Identity,
     facts: Vec<Fact>,
     criteria: Criteria,
+    alert_address: Option<String>,
+    /// Offres affichées puis enregistrées, ou reçues par e-mail.
+    private_offers: Vec<OfferSummary>,
+    matches: Vec<MatchSummary>,
 }
 
 #[derive(Serialize)]
@@ -74,7 +79,14 @@ pub async fn request(pool: &PgPool, user: Uuid) -> Result<Uuid> {
     )
     .execute(&mut *tx)
     .await?;
-    outbox::enqueue(&mut tx, user, outbox::TaskKind::ExportAccount, id).await?;
+    outbox::enqueue(
+        &mut tx,
+        Some(user),
+        outbox::TaskKind::ExportAccount,
+        id,
+        &format!("export_account:{id}"),
+    )
+    .await?;
     tx.commit().await?;
     Ok(id)
 }
@@ -137,6 +149,11 @@ pub async fn build(pool: &PgPool, keyring: &Keyring, export: Uuid) -> Result<()>
         identity: store::profile::identity(pool, &key, user).await?.0,
         facts: store::facts::list(pool, &key, user).await?,
         criteria: store::criteria::get(pool, &key, user).await?.0,
+        alert_address: store::inbound::alias(pool, &key, user)
+            .await?
+            .map(|a| a.address),
+        private_offers: store::offers::private_summaries(pool, user).await?,
+        matches: matching::summaries(pool, &key, user).await?,
     };
     sqlx::query!(
         "UPDATE account_exports

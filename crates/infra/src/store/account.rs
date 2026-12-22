@@ -230,6 +230,8 @@ pub struct Purged {
     pub codes: u64,
     pub exports: u64,
     pub accounts: u64,
+    pub offers: u64,
+    pub history: u64,
 }
 
 /// Applique les durées de conservation.
@@ -257,7 +259,30 @@ pub async fn purge_expired(pool: &PgPool) -> Result<Purged> {
     .execute(pool)
     .await?
     .rows_affected();
+    // Une offre disparue de France Travail est déjà retirée à chaque import. Ceci couvre les
+    // offres privées, dont la source n'est jamais interrogée.
+    let offers = sqlx::query!("DELETE FROM offers WHERE last_seen_at < now() - interval '60 days'")
+        .execute(pool)
+        .await?
+        .rows_affected();
+    let matches =
+        sqlx::query!("DELETE FROM offer_matches WHERE created_at < now() - interval '90 days'")
+            .execute(pool)
+            .await?
+            .rows_affected();
+    let emails =
+        sqlx::query!("DELETE FROM inbound_emails WHERE received_at < now() - interval '90 days'")
+            .execute(pool)
+            .await?
+            .rows_affected();
+    let runs =
+        sqlx::query!("DELETE FROM ingestion_runs WHERE started_at < now() - interval '90 days'")
+            .execute(pool)
+            .await?
+            .rows_affected();
     Ok(Purged {
+        offers,
+        history: matches + emails + runs,
         tokens,
         codes,
         exports,

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO inbound_aliases (user_id, alias_hash, alias_enc) VALUES ($1, $2, $3)\n         ON CONFLICT (user_id) DO UPDATE SET alias_hash = EXCLUDED.alias_hash,\n           alias_enc = EXCLUDED.alias_enc, forwarding_code_enc = NULL, created_at = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bytea",
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "edd3b61bbcdfd46f19b2b5ffcd83507a099307eff9fbc399fea2c79f0fc203f3"
+}

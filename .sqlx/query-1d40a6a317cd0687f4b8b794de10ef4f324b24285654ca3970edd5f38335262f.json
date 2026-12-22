@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO inbound_emails (message_hash, user_id, status) VALUES ($1, $2, 'done')\n         ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1d40a6a317cd0687f4b8b794de10ef4f324b24285654ca3970edd5f38335262f"
+}

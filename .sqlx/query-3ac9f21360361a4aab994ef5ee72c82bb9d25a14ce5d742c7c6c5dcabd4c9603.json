@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT NOT EXISTS (SELECT 1 FROM ingestion_runs WHERE source = 'france_travail'\n             AND started_at > now() - make_interval(mins => $1)) AS \"due!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "due!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "3ac9f21360361a4aab994ef5ee72c82bb9d25a14ce5d742c7c6c5dcabd4c9603"
+}

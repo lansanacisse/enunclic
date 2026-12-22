@@ -39,11 +39,32 @@ pub struct ApiSettings {
     pub auth_requests_per_minute: u32,
     #[serde(default = "default_rate")]
     pub requests_per_minute: u32,
+    /// Sites dont l'extension peut enregistrer une offre, séparés par des virgules.
+    #[serde(default = "default_capture_sites")]
+    pub capture_sites: String,
+    /// Domaine des adresses qui reçoivent les alertes.
+    #[serde(default = "default_inbound_domain")]
+    pub inbound_domain: String,
+    /// Partagé avec le service qui reçoit les e-mails. Sans lui, la route de réception est fermée.
+    pub inbound_secret: Option<SecretString>,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct WorkerSettings {
     pub redis_url: SecretString,
+    #[serde(default = "default_import_minutes")]
+    pub import_every_minutes: u32,
+}
+
+/// Sans identifiants, l'import est désactivé.
+#[derive(Debug, Deserialize)]
+pub struct FranceTravailSettings {
+    pub ft_client_id: Option<SecretString>,
+    pub ft_client_secret: Option<SecretString>,
+    #[serde(default = "default_ft_token_url")]
+    pub ft_token_url: String,
+    #[serde(default = "default_ft_api_url")]
+    pub ft_api_url: String,
 }
 
 fn default_pool() -> u32 {
@@ -54,6 +75,22 @@ fn default_addr() -> SocketAddr {
 }
 fn default_auth_rate() -> u32 {
     10
+}
+fn default_capture_sites() -> String {
+    "apec".to_owned()
+}
+fn default_inbound_domain() -> String {
+    "alertes.jobless.localhost".to_owned()
+}
+fn default_import_minutes() -> u32 {
+    360
+}
+fn default_ft_token_url() -> String {
+    "https://entreprise.francetravail.fr/connexion/oauth2/access_token?realm=%2Fpartenaire"
+        .to_owned()
+}
+fn default_ft_api_url() -> String {
+    "https://api.francetravail.io/partenaire/offresdemploi".to_owned()
 }
 fn default_rate() -> u32 {
     120

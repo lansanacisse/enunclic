@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE ingestion_runs SET status = 'done', finished_at = now(), offers_seen = $2,\n           offers_new = $3, offers_gone = $4,\n           error_code = CASE WHEN $5 > 0 THEN 'searches_refused' END\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1b0ddd597f8071d14981b21f478be1b118b125ba3153b4b5f6e8fef39ec9361c"
+}

@@ -53,11 +53,15 @@ jobs:
       - run: npm run check && npm test && npm run zip && npm run build && npm run lint:firefox
         working-directory: extension
       - name: Extension dans Chrome
-        run: npm run e2e
+        # Le Chrome grand public refuse --load-extension : on prend la version de test.
+        run: |
+          install() { npx --yes @puppeteer/browsers install "$1@stable" --path "$RUNNER_TEMP/navigateurs" | tail -n1 | cut -d' ' -f2-; }
+          CHROME_BINARY=$(install chrome) SE_CHROMEDRIVER=$(install chromedriver) npm run e2e
         working-directory: extension
         env:
           BROWSER: chrome
       - name: Extension dans Firefox
+        if: ${{ !cancelled() }}
         run: npm run e2e
         working-directory: extension
         env:

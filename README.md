@@ -3,7 +3,10 @@
 Assistant de candidature pour les cadres en France : une extension Chrome et Firefox, un backend Rust.
 L'extension remplit, l'humain envoie.
 
-Ce dépôt contient l'étape 1 : comptes, sessions, profil, critères, consentements, export et suppression.
+Ce dépôt contient les étapes 1 et 2 :
+
+1. comptes, sessions, profil, critères, consentements, export et suppression ;
+2. import des offres, alertes e-mail et règles éliminatoires.
 
 ## Lancer en local
 
@@ -15,6 +18,18 @@ docker compose up --build
 ```
 
 L'API répond sur http://localhost:8080 et les e-mails de test s'affichent sur http://localhost:8025.
+
+Pour voir le parcours complet, de l'inscription aux offres retenues (`curl` et `jq` nécessaires) :
+
+```sh
+./scripts/smoke.sh
+```
+
+Les offres viennent d'un service fictif, qui imite l'API France Travail. Pour utiliser la vraie,
+définissez `JOBLESS_FT_CLIENT_ID`, `JOBLESS_FT_CLIENT_SECRET`, `JOBLESS_FT_TOKEN_URL` et
+`JOBLESS_FT_API_URL` dans `.env`, et espacez les imports avec `JOBLESS_IMPORT_EVERY_MINUTES=360`.
+
+À la main :
 
 ```sh
 curl -i localhost:8080/v1/auth/register -H 'content-type: application/json' \
@@ -59,6 +74,7 @@ Après avoir modifié une route : `cargo run -p jobless-api -- openapi > openapi
 | `crates/infra` | SQL, chiffrement, e-mails, configuration |
 | `crates/api` | API HTTP (`serve`, `migrate`, `openapi`) |
 | `crates/worker` | Tâches lentes et durées de conservation |
+| `crates/fake-france-travail` | Offres fictives, pour le développement et les tests |
 | `migrations` | Schéma PostgreSQL |
 
 ## Configuration
@@ -74,20 +90,48 @@ utiliser en production avec un gestionnaire de secrets.
 | `JOBLESS_JWT_SECRET` | API | 32 caractères au moins |
 | `JOBLESS_SMTP_URL`, `JOBLESS_MAIL_FROM` | API | Envoi des e-mails |
 | `JOBLESS_REDIS_URL` | worker | File de tâches |
+| `JOBLESS_FT_CLIENT_ID`, `JOBLESS_FT_CLIENT_SECRET` | worker | Identifiants France Travail. Sans eux, pas d'import |
+| `JOBLESS_FT_TOKEN_URL`, `JOBLESS_FT_API_URL` | worker | Adresses de la vraie API par défaut |
+| `JOBLESS_IMPORT_EVERY_MINUTES` | worker | 360 par défaut |
+| `JOBLESS_CAPTURE_SITES` | API | Sites autorisés : `apec` par défaut, `wttj` et `hellowork` possibles |
+| `JOBLESS_INBOUND_DOMAIN` | API | Domaine des adresses de réception des alertes |
+| `JOBLESS_INBOUND_SECRET` | API | Secret du service d'e-mail entrant, 32 caractères au moins. Sans lui, réception fermée |
 | `JOBLESS_HTTP_ADDR` | API | `127.0.0.1:8080` par défaut |
 | `JOBLESS_TRUST_PROXY` | API | `true` seulement derrière un proxy qui complète `X-Forwarded-For` |
 | `JOBLESS_AUTH_REQUESTS_PER_MINUTE` | API | 10 par défaut, par adresse IP |
 | `JOBLESS_REQUESTS_PER_MINUTE` | API | 120 par défaut, par adresse IP et par compte |
+
+## Règles éliminatoires
+
+Une offre est écartée si son contrat, son lieu, son salaire maximum, son secteur, son entreprise, son
+mode de télétravail ou son intitulé ne convient pas, ou si elle double une offre déjà retenue. Une
+information absente n'écarte jamais une offre : elle est notée « à vérifier ». Le code est dans
+`crates/domain/src/matching.rs`.
+
+## Recevoir les alertes e-mail
+
+Le service d'e-mail entrant doit envoyer chaque message brut à `POST /hooks/inbound-email`, avec les
+en-têtes `Authorization: Bearer <JOBLESS_INBOUND_SECRET>` et `X-Jobless-Recipient: <destinataire>`.
+Le message n'est pas conservé. Seuls les liens directs vers une offre sont lus. Les liens de suivi
+sont ignorés, car les résoudre obligerait à visiter le site.
 
 ## Ce qui n'est pas encore fait
 
 Prévu dans les étapes suivantes :
 
 - import de CV et confirmation des faits extraits (étape 3) ;
-- offres France Travail, alertes e-mail et règles de matching (étape 2) ;
 - score fin, sélection quotidienne et lettres (étape 3) ;
 - extension et panneau latéral (étape 4), adaptateurs de sites (étape 5) ;
 - candidatures, versions et relances : les tables existent, pas les routes.
+
+À vérifier avec de vraies données, car l'étape 2 n'a tourné que sur des exemples fictifs :
+
+- L'accès à l'API France Travail, et la façon dont elle traite les codes de Paris, Lyon et Marseille.
+- La licence des offres : affichage complet, source et date de mise à jour.
+- Les vraies alertes de chaque site. Si leurs liens passent par une adresse de suivi, aucune offre
+  n'en sera tirée.
+- Le code envoyé par Gmail lors d'un transfert automatique.
+- La forme des adresses d'offres des trois sites, et les conditions d'utilisation de l'Apec.
 
 À régler avant toute mise en production :
 
@@ -99,5 +143,4 @@ Prévu dans les étapes suivantes :
 - Les limites de débit sont en mémoire et ne valent que pour une seule instance de l'API.
 - L'export doit être complété à chaque étape qui ajoute des données personnelles.
 - HTTPS, sauvegardes, supervision et déploiement ne sont pas fournis.
-- La suppression automatique ne couvre que les sessions, les codes, les exports et les comptes jamais
-  confirmés. Les autres durées arriveront avec leurs données.
+- Aucun service d'e-mail entrant n'est choisi.

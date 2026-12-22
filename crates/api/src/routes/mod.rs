@@ -2,9 +2,16 @@ mod account;
 mod auth;
 mod consents;
 mod criteria;
+mod inbound;
+mod offers;
 mod profile;
 
-use axum::{Router, extract::State, http::StatusCode, routing::get};
+use axum::{
+    Router,
+    extract::State,
+    http::StatusCode,
+    routing::{get, post},
+};
 use utoipa::{
     Modify, OpenApi,
     openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme},
@@ -66,9 +73,16 @@ pub fn private() -> OpenApiRouter<AppState> {
         .routes(routes!(profile::change_fact, profile::remove_fact))
         .routes(routes!(criteria::get_criteria, criteria::put_criteria))
         .routes(routes!(consents::get_consents, consents::put_consent))
+        .routes(routes!(offers::capture))
+        .routes(routes!(inbound::get_alias, inbound::create_alias))
         .routes(routes!(account::request_export))
         .routes(routes!(account::get_export))
         .routes(routes!(account::delete_account))
+}
+
+/// Appelée par le service d'e-mail entrant, jamais par l'extension.
+pub fn hooks() -> Router<AppState> {
+    Router::new().route("/hooks/inbound-email", post(inbound::receive))
 }
 
 /// Hors de la documentation : réservé à l'hébergeur.

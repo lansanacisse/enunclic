@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM offer_matches m WHERE m.offer_id = $1 AND NOT EXISTS\n               (SELECT 1 FROM daily_selection_items i WHERE i.match_id = m.id)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ea292d677d8cac86d668be0b224dfb075d5c337b260aa1f9fa89c65e83dcdbec"
+}

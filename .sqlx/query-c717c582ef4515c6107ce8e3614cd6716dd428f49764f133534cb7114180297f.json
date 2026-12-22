@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT o.fingerprint FROM offer_matches m JOIN offers o ON o.id = m.offer_id\n         WHERE m.user_id = $1 AND m.criteria_version = $2 AND m.rejected_by IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "fingerprint",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "offers",
+            "name": "fingerprint"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "c717c582ef4515c6107ce8e3614cd6716dd428f49764f133534cb7114180297f"
+}

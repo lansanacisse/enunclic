@@ -1,6 +1,8 @@
 # Développement local uniquement.
 x-app: &app
-  build: .
+  build:
+    context: .
+    target: jobless
   image: jobless-backend:dev
   env_file: .env
   environment:
@@ -9,6 +11,12 @@ x-app: &app
     JOBLESS_SMTP_URL: smtp://mailpit:1025
     JOBLESS_MAIL_FROM: Jobless <bonjour@jobless.localhost>
     JOBLESS_HTTP_ADDR: 0.0.0.0:8080
+    JOBLESS_IMPORT_EVERY_MINUTES: ${JOBLESS_IMPORT_EVERY_MINUTES:-1}
+    # Offres fictives par défaut. Pour la vraie API, définir ces quatre valeurs dans .env.
+    JOBLESS_FT_CLIENT_ID: ${JOBLESS_FT_CLIENT_ID:-fictif}
+    JOBLESS_FT_CLIENT_SECRET: ${JOBLESS_FT_CLIENT_SECRET:-fictif}
+    JOBLESS_FT_TOKEN_URL: ${JOBLESS_FT_TOKEN_URL:-http://offres-fictives:8090/token}
+    JOBLESS_FT_API_URL: ${JOBLESS_FT_API_URL:-http://offres-fictives:8090}
   read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
@@ -42,6 +50,13 @@ services:
     image: axllent/mailpit:latest
     ports: ["127.0.0.1:8025:8025"]
 
+  offres-fictives:
+    build:
+      context: .
+      target: offres-fictives
+    image: jobless-offres-fictives:dev
+    ports: ["127.0.0.1:8090:8090"]
+
   migrate:
     <<: *app
     command: ["jobless-api", "migrate"]
@@ -60,6 +75,7 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
+      offres-fictives: { condition: service_started }
 
 volumes:
   postgres:

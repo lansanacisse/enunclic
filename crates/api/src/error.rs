@@ -47,6 +47,13 @@ impl ApiError {
         }])
     }
 
+    pub fn consent_required() -> Self {
+        Self::Forbidden(
+            "consent_required",
+            "Votre accord est nécessaire pour cette fonction",
+        )
+    }
+
     pub fn session() -> Self {
         Self::Unauthorized("invalid_session", "Session absente ou expirée")
     }

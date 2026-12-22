@@ -10,8 +10,10 @@ use jobless_infra::{
     InfraError,
     crypto::Keyring,
     export,
+    france_travail::FranceTravail,
+    import, matching,
     outbox::{self, TaskKind},
-    settings::{self, DatabaseSettings, KeySettings, WorkerSettings},
+    settings::{self, DatabaseSettings, FranceTravailSettings, KeySettings, WorkerSettings},
     store, telemetry,
 };
 use secrecy::ExposeSecret;
@@ -30,9 +32,12 @@ struct Job {
 struct Shared {
     pool: PgPool,
     keyring: Keyring,
+    france_travail: Option<FranceTravail>,
 }
 
 const PUBLISH_EVERY: Duration = Duration::from_secs(1);
+const CHECK_IMPORT_EVERY: Duration = Duration::from_secs(60);
+const KEEP_ALIVE: Duration = Duration::from_secs(30);
 const PURGE_EVERY: Duration = Duration::from_secs(3600);
 const CONCURRENCY: usize = 4;
 /// `apalis-redis` ne relit une file vide qu'à chaque signal de vie, toutes les 30 secondes par
@@ -49,9 +54,12 @@ async fn main() -> anyhow::Result<()> {
     let keys: KeySettings = settings::load().context("configuration")?;
     let worker: WorkerSettings = settings::load().context("configuration")?;
 
+    let france_travail: FranceTravailSettings = settings::load().context("configuration")?;
+
     let context = Arc::new(Shared {
         pool: store::connect(&database.database_url, database.database_pool).await?,
         keyring: Keyring::new(&keys.master_keys, &keys.email_hash_key)?,
+        france_travail: FranceTravail::new(france_travail),
     });
     let redis = apalis_redis::connect(worker.redis_url.expose_secret())
         .await
@@ -65,6 +73,15 @@ async fn main() -> anyhow::Result<()> {
 
     tokio::spawn(publish_loop(context.pool.clone(), storage.clone()));
     tokio::spawn(purge_loop(context.pool.clone(), storage.clone()));
+
+    if context.france_travail.is_some() {
+        tokio::spawn(import_loop(
+            context.pool.clone(),
+            worker.import_every_minutes,
+        ));
+    } else {
+        tracing::warn!("identifiants France Travail absents, import désactivé");
+    }
 
     tracing::info!("worker prêt");
     // Une coupure de Redis arrête apalis : on le relance jusqu'à la demande d'arrêt.
@@ -87,13 +104,14 @@ async fn main() -> anyhow::Result<()> {
 }
 
 async fn run_job(job: Job, context: Data<Arc<Shared>>) -> Result<(), BoxDynError> {
-    let result = match TaskKind::parse(&job.kind) {
-        Some(TaskKind::ExportAccount) => {
-            export::build(&context.pool, &context.keyring, job.subject_id).await
-        }
-        None => {
-            tracing::error!(kind = job.kind, "type de tâche inconnu, abandonné");
-            Ok(())
+    let work = execute(&job, &context);
+    tokio::pin!(work);
+    let mut alive = tokio::time::interval(KEEP_ALIVE);
+    let result = loop {
+        tokio::select! {
+            result = &mut work => break result,
+            // Sans ce signal, une tâche de plus de deux minutes serait publiée une seconde fois.
+            _ = alive.tick() => outbox::touch(&context.pool, job.outbox_id).await?,
         }
     };
     match result {
@@ -106,6 +124,37 @@ async fn run_job(job: Job, context: Data<Arc<Shared>>) -> Result<(), BoxDynError
             // La ligne reste en base : la tâche sera republiée.
             tracing::warn!(kind = job.kind, %error, "échec, nouvel essai prévu");
             Err(error.into())
+        }
+    }
+}
+
+async fn execute(job: &Job, context: &Shared) -> Result<(), InfraError> {
+    match TaskKind::parse(&job.kind) {
+        Some(TaskKind::ExportAccount) => {
+            export::build(&context.pool, &context.keyring, job.subject_id).await
+        }
+        Some(TaskKind::MatchOffers) => {
+            matching::run(&context.pool, &context.keyring, job.subject_id).await
+        }
+        Some(TaskKind::ImportOffers) => match &context.france_travail {
+            Some(client) => import::run(&context.pool, client, job.subject_id).await,
+            None => import::mark_failed(&context.pool, job.subject_id).await,
+        },
+        None => {
+            tracing::error!(kind = job.kind, "type de tâche inconnu, abandonné");
+            Ok(())
+        }
+    }
+}
+
+async fn import_loop(pool: PgPool, every_minutes: u32) {
+    let mut tick = tokio::time::interval(CHECK_IMPORT_EVERY);
+    loop {
+        tick.tick().await;
+        match import::schedule(&pool, every_minutes).await {
+            Ok(true) => tracing::info!("import des offres programmé"),
+            Ok(false) => {}
+            Err(error) => tracing::error!(%error, "import non programmé"),
         }
     }
 }
@@ -127,8 +176,11 @@ async fn publish(pool: &PgPool, storage: &mut RedisStorage<Job>) -> Result<(), I
             kind = task.kind,
             "tâche abandonnée après une heure d'échecs"
         );
-        if TaskKind::parse(&task.kind) == Some(TaskKind::ExportAccount) {
-            export::mark_failed(pool, task.subject_id).await?;
+        match TaskKind::parse(&task.kind) {
+            Some(TaskKind::ExportAccount) => export::mark_failed(pool, task.subject_id).await?,
+            Some(TaskKind::ImportOffers) => import::mark_failed(pool, task.subject_id).await?,
+            // Le prochain import relancera le matching.
+            Some(TaskKind::MatchOffers) | None => {}
         }
     }
     for task in outbox::claim(pool, 50).await? {
@@ -155,6 +207,8 @@ async fn purge_loop(pool: PgPool, mut storage: RedisStorage<Job>) {
                 codes = purged.codes,
                 exports = purged.exports,
                 accounts = purged.accounts,
+                offers = purged.offers,
+                history = purged.history,
                 "données expirées supprimées"
             ),
             Err(error) => tracing::error!(%error, "nettoyage impossible"),

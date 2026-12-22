@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE inbound_aliases SET forwarding_code_enc = $2 WHERE user_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e25a8e92b5df8ad23cf1d83316df11f66bc5a42f6f0b511ca34d58025dbfb11d"
+}

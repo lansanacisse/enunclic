@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO ingestion_runs (id, source, status) VALUES ($1, 'france_travail', 'pending')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "06efb997fdb33e0fb9d18a649236bae826639d6a6c440a92e2f667e8db178d5c"
+}

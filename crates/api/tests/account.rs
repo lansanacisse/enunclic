@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 
 const EMAIL: &str = "camille@exemple.fr";
+const INBOUND_SECRET: &str = "secret partage avec le service de reception";
 const PASSWORD: &str = "quatre chevaux verts";
 
 struct Server {
@@ -46,6 +47,9 @@ impl Server {
             mail_from: String::new(),
             auth_requests_per_minute,
             requests_per_minute: 1000,
+            capture_sites: "apec".to_owned(),
+            inbound_domain: "alertes.exemple.fr".to_owned(),
+            inbound_secret: Some(INBOUND_SECRET.to_owned().into()),
         };
         let app = jobless_api::build(pool.clone(), keyring(), mailer.clone(), &settings).unwrap();
         let listener = tokio::net::TcpListener::bind(settings.http_addr)
@@ -661,4 +665,149 @@ async fn unconfirmed_accounts_expire(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(purge_expired(&server.pool).await.unwrap().accounts, 1);
+}
+
+impl Server {
+    async fn consent(&self, token: &str, purpose: &str) {
+        let (_, list) = self.get("/consents", token).await;
+        let version = &list[0]["current_text_version"];
+        let decision = json!({ "purpose": purpose, "granted": true, "text_version": version });
+        assert_eq!(
+            self.call(Method::PUT, "/consents", token, decision).await.0,
+            200
+        );
+    }
+
+    async fn receive(&self, secret: &str, to: &str, mail: &str) -> StatusCode {
+        self.client
+            .post(format!("{}/hooks/inbound-email", self.base))
+            .bearer_auth(secret)
+            .header("x-jobless-recipient", to)
+            .body(mail.to_owned())
+            .send()
+            .await
+            .unwrap()
+            .status()
+    }
+
+    /// Offres privées et résultats du matching, lus dans l'export du compte.
+    async fn archive(&self, token: &str, user: uuid::Uuid) -> Value {
+        jobless_infra::matching::run(&self.pool, &keyring(), user)
+            .await
+            .unwrap();
+        let (_, export) = self
+            .call(Method::POST, "/account/export", token, Value::Null)
+            .await;
+        let id = export["id"].as_str().unwrap();
+        export::build(&self.pool, &keyring(), id.parse().unwrap())
+            .await
+            .unwrap();
+        self.get(&format!("/account/export/{id}"), token).await.1["archive"].clone()
+    }
+
+    async fn user_id(&self) -> uuid::Uuid {
+        sqlx::query_scalar("SELECT id FROM users LIMIT 1")
+            .fetch_one(&self.pool)
+            .await
+            .unwrap()
+    }
+}
+
+const APEC: &str = "https://www.apec.fr/candidat/recherche-emploi.html/emploi/detail-offre/1W";
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn a_displayed_offer_is_saved_only_with_consent(pool: PgPool) {
+    let server = Server::start(pool).await;
+    let session = server.sign_up(EMAIL).await;
+    let t = token(&session);
+    let offer = |url: &str| {
+        json!({ "url": url, "title": "Contrôleur de gestion F/H", "company": "Exemple SA",
+            "location": "Lyon (69)", "contract_type": "cdi", "salary": "58 - 66 k€ brut annuel",
+            "description": "Deux jours de télétravail." })
+    };
+    let send = |url: &str| server.call(Method::POST, "/offers/capture", t, offer(url));
+    assert_eq!(send(APEC).await.1["code"], "consent_required");
+    server.consent(t, "offer_capture").await;
+
+    let (status, first) = send(&format!("{APEC}?utm_source=x")).await;
+    assert_eq!(status, 201);
+    assert_eq!(
+        send(APEC).await.1,
+        first,
+        "la même page ne crée pas de doublon"
+    );
+    assert_eq!(
+        send("https://www.hellowork.com/fr-fr/emplois/1.html")
+            .await
+            .1["code"],
+        "site_not_allowed"
+    );
+    assert_eq!(send("https://exemple.fr/offre/1").await.0, 422);
+
+    let archive = server.archive(t, server.user_id().await).await;
+    assert_eq!(archive["private_offers"][0]["url"], APEC);
+    assert_eq!(archive["matches"][0]["rejected_by"], Value::Null);
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn forwarded_alerts_become_private_offers(pool: PgPool) {
+    let server = Server::start(pool).await;
+    let session = server.sign_up(EMAIL).await;
+    let t = token(&session);
+    assert_eq!(
+        server
+            .call(Method::POST, "/inbound-alias", t, Value::Null)
+            .await
+            .0,
+        403
+    );
+    server.consent(t, "email_alerts").await;
+    let (status, alias) = server
+        .call(Method::POST, "/inbound-alias", t, Value::Null)
+        .await;
+    assert_eq!(status, 201);
+    let to = alias["address"].as_str().unwrap();
+    assert!(to.ends_with("@alertes.exemple.fr") && !to.contains("camille"));
+
+    let mail = format!(
+        "From: a@exemple.fr\r\nMessage-ID: <1@x>\r\nContent-Type: text/html\r\n\r\n\
+        <a href=\"{APEC}?u=1\">Controleur de gestion</a>"
+    );
+    assert_eq!(server.receive("mauvais secret", to, &mail).await, 401);
+    assert_eq!(
+        server
+            .receive(INBOUND_SECRET, "inconnu@alertes.exemple.fr", &mail)
+            .await,
+        204
+    );
+    for _ in 0..2 {
+        assert_eq!(
+            server
+                .receive(INBOUND_SECRET, &to.to_uppercase(), &mail)
+                .await,
+            204
+        );
+    }
+    let gmail = "From: forwarding-noreply@google.com\r\nSubject: (#123456789) Gmail\r\n\r\nx";
+    assert_eq!(server.receive(INBOUND_SECRET, to, gmail).await, 204);
+    assert_eq!(
+        server.get("/inbound-alias", t).await.1["forwarding_code"],
+        "123456789"
+    );
+
+    let archive = server.archive(t, server.user_id().await).await;
+    assert_eq!(archive["alert_address"], to);
+    assert_eq!(archive["private_offers"].as_array().unwrap().len(), 1);
+    assert_eq!(archive["matches"][0]["to_check"], json!(["contract"]));
+
+    // Accord retiré : les messages suivants sont ignorés.
+    let refuse = json!({ "purpose": "email_alerts", "granted": false, "text_version": "x" });
+    server.call(Method::PUT, "/consents", t, refuse).await;
+    let other = mail.replace("1@x", "2@x").replace("/1W", "/2W");
+    assert_eq!(server.receive(INBOUND_SECRET, to, &other).await, 204);
+    let offers: i64 = sqlx::query_scalar("SELECT count(*) FROM offers")
+        .fetch_one(&server.pool)
+        .await
+        .unwrap();
+    assert_eq!(offers, 1);
 }

@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT alias_enc, forwarding_code_enc, created_at FROM inbound_aliases WHERE user_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "alias_enc",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "inbound_aliases",
+            "name": "alias_enc"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "forwarding_code_enc",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "inbound_aliases",
+            "name": "forwarding_code_enc"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "inbound_aliases",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "186f8aace17bad0831c4a1cbde8aa57fc6898af3269174bd8c29bcc0161c79e1"
+}

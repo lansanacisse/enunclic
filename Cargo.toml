@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/domain", "crates/infra", "crates/api", "crates/worker"]
+members = ["crates/domain", "crates/infra", "crates/api", "crates/worker", "crates/fake-france-travail"]
 
 [workspace.package]
 version = "0.1.0"
@@ -9,6 +9,7 @@ rust-version = "1.94"
 publish = false
 
 [workspace.dependencies]
+fake-france-travail = { path = "crates/fake-france-travail" }
 jobless-domain = { path = "crates/domain" }
 jobless-infra = { path = "crates/infra" }
 anyhow = "1.0.105"
@@ -26,8 +27,10 @@ governor = "0.10.4"
 hmac = "0.13.0"
 jsonwebtoken = { version = "12.0.0", features = ["rust_crypto"] }
 lettre = { version = "0.11.26", default-features = false, features = ["tokio1-rustls", "ring", "webpki-roots", "smtp-transport", "builder"] }
+mail-parser = "0.11.9"
 proptest = "1.12.0"
-reqwest = { version = "0.13.5", features = ["json"] }
+reqwest = { version = "0.13.5", features = ["json", "query", "form"] }
+scraper = { version = "0.29.0", default-features = false }
 secrecy = { version = "0.10.3", features = ["serde"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"

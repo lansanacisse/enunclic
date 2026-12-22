@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM offers WHERE owner_user_id = $1 AND source = 'email' AND url = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "36b52e02fbcb2544589bd20f1c4d4cad579415cfbba6214c91f190a658c2d3e2"
+}

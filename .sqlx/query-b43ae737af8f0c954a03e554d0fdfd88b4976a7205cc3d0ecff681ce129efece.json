@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE inbound_emails SET offers_found = $3 WHERE user_id = $1 AND message_hash = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bytea",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b43ae737af8f0c954a03e554d0fdfd88b4976a7205cc3d0ecff681ce129efece"
+}

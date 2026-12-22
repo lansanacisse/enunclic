@@ -62,6 +62,12 @@ pub async fn refresh(pool: &PgPool, token: &str, now: OffsetDateTime) -> Result<
             )
             .execute(&mut *tx)
             .await?;
+            sqlx::query!(
+                "UPDATE users SET last_seen_at = now() WHERE id = $1",
+                row.user_id
+            )
+            .execute(&mut *tx)
+            .await?;
             let refresh_token = new_refresh_token()?;
             insert(&mut tx, row.user_id, row.family_id, &refresh_token).await?;
             tx.commit().await?;

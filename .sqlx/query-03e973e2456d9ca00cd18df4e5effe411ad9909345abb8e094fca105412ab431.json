@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM offers WHERE last_seen_at < now() - interval '60 days'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "03e973e2456d9ca00cd18df4e5effe411ad9909345abb8e094fca105412ab431"
+}

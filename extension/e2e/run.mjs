@@ -35,7 +35,9 @@ async function open() {
     .addArguments('-headless')
     .setPreference('extensions.webextensions.uuids', JSON.stringify({ 'jobless@lansanacisse.github.io': uuid }))
     .setPreference('intl.accept_languages', 'fr');
-  const driver = await new Builder().forBrowser('firefox').setFirefoxOptions(options).build();
+  // Donne accès aux fonctions internes, nécessaires pour ouvrir une page d'extension.
+  const service = new firefox.ServiceBuilder().addArguments('--allow-system-access');
+  const driver = await new Builder().forBrowser('firefox').setFirefoxOptions(options).setFirefoxService(service).build();
   const archive = readdirSync(resolve(root, '.output')).find((name) => name.endsWith('-firefox.zip'));
   await driver.installAddon(resolve(root, '.output', archive), true);
   return { driver, base: `moz-extension://${uuid}` };
@@ -69,6 +71,25 @@ const capture = async (name) => {
   writeFileSync(resolve(captures, `${name}.png`), await driver.takeScreenshot(), 'base64');
   await driver.manage().window().setRect({ width: 500, height: 900 });
 };
+/** Firefox interdit au pilote d'aller sur une page d'extension : on ouvre un onglet comme le navigateur. */
+const visit = async (page) => {
+  const url = `${base}/${page}`;
+  if (browser === 'chrome') return driver.get(url);
+  await driver.setContext(firefox.Context.CHROME);
+  await driver.executeScript(
+    `const triggeringPrincipal = Services.scriptSecurityManager.getSystemPrincipal();
+     gBrowser.selectedTab = gBrowser.addTab(arguments[0], { triggeringPrincipal });`,
+    url,
+  );
+  await driver.setContext(firefox.Context.CONTENT);
+  await driver.wait(async () => {
+    for (const handle of (await driver.getAllWindowHandles()).reverse()) {
+      await driver.switchTo().window(handle);
+      if ((await driver.getCurrentUrl()) === url) return true;
+    }
+    return false;
+  }, 15_000, `page non ouverte : ${url}`);
+};
 const step = (text) => console.log(`- ${text}`);
 
 async function code() {
@@ -83,7 +104,7 @@ async function code() {
 
 try {
   await driver.manage().window().setRect({ width: 500, height: 900 });
-  await driver.get(`${base}/sidepanel.html`);
+  await visit('sidepanel.html');
   await wait(heading('Se connecter'));
   await capture('01-connexion');
   await fill('Adresse e-mail', 'personne@exemple.fr');
@@ -165,7 +186,7 @@ try {
   step('lettre modifiée, approuvée, déclarée envoyée');
 
   // La session survit à la fermeture du panneau.
-  await driver.get(`${base}/page.html`);
+  await visit('page.html');
   await click(button('Candidatures'));
   await wait(By.xpath("//*[contains(@class, 'status')][contains(., 'Envoyée')]"));
   await capture('11-candidatures');

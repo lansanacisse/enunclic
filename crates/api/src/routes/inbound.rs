@@ -4,8 +4,8 @@ use axum::{
     extract::State,
     http::{HeaderMap, StatusCode, header},
 };
-use jobless_domain::consent::ConsentPurpose;
-use jobless_infra::{alerts, crypto::sha256, store};
+use enunclic_domain::consent::ConsentPurpose;
+use enunclic_infra::{alerts, crypto::sha256, store};
 use secrecy::ExposeSecret;
 use serde::Serialize;
 use time::OffsetDateTime;
@@ -84,7 +84,7 @@ pub async fn receive(
         return Err(ApiError::Unauthorized("invalid_secret", "Accès refusé"));
     }
     let Some(address) = headers
-        .get("x-jobless-recipient")
+        .get("x-enunclic-recipient")
         .and_then(|v| v.to_str().ok())
     else {
         return Err(ApiError::BadRequest(

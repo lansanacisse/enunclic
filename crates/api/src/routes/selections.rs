@@ -3,8 +3,8 @@ use axum::{
     extract::{Path, State, rejection::PathRejection},
     http::StatusCode,
 };
-use jobless_domain::{consent::ConsentPurpose, matching::ToCheck};
-use jobless_infra::{
+use enunclic_domain::{consent::ConsentPurpose, matching::ToCheck};
+use enunclic_infra::{
     applications,
     selection::{self, Reason, SelectedOffer},
     store,

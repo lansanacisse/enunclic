@@ -1,11 +1,11 @@
 use axum::{Json, extract::State, http::StatusCode};
-use garde::Validate;
-use jobless_domain::{
+use enunclic_domain::{
     consent::ConsentPurpose,
     criteria::{ContractType, RemoteMode},
     offer::{Offer, OfferSource, Salary, detect_remote},
 };
-use jobless_infra::{offer_url, store};
+use enunclic_infra::{offer_url, store};
+use garde::Validate;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;

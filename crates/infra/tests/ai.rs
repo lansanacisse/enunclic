@@ -1,8 +1,7 @@
 //! CV, sélection et candidatures, avec une vraie base, un modèle fictif et des offres fictives.
 #![allow(clippy::unwrap_used, clippy::panic)]
 
-use fake_france_travail::Fake;
-use jobless_domain::{
+use enunclic_domain::{
     account::EmailAddress,
     application::ApplicationStatus,
     consent::ConsentPurpose,
@@ -10,7 +9,7 @@ use jobless_domain::{
     fact_check::FindingKind,
     profile::{FactContent, Identity},
 };
-use jobless_infra::{
+use enunclic_infra::{
     MIGRATOR,
     applications::{self, Refusal},
     crypto::{Keyring, UserKey},
@@ -22,6 +21,7 @@ use jobless_infra::{
     settings::{FranceTravailSettings, MistralSettings},
     store::{self, facts::FactChange},
 };
+use fake_france_travail::Fake;
 use sqlx::PgPool;
 use uuid::Uuid;
 

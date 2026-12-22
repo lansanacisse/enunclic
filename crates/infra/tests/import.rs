@@ -3,12 +3,11 @@
 
 use std::collections::BTreeMap;
 
-use fake_france_travail::Fake;
-use jobless_domain::{
+use enunclic_domain::{
     account::EmailAddress,
     criteria::{ContractType, Criteria, Location, PrivateCriteria, RemoteMode},
 };
-use jobless_infra::{
+use enunclic_infra::{
     MIGRATOR,
     crypto::Keyring,
     france_travail::{FranceTravail, FranceTravailError, Search},
@@ -16,6 +15,7 @@ use jobless_infra::{
     settings::FranceTravailSettings,
     store,
 };
+use fake_france_travail::Fake;
 use sqlx::PgPool;
 use uuid::Uuid;
 

@@ -1,10 +1,10 @@
 //! Parcours complets, avec un vrai serveur HTTP et une vraie base PostgreSQL.
 
-#![allow(clippy::unwrap_used, clippy::panic)]
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::{net::SocketAddr, time::Duration};
 
-use jobless_infra::{
+use enunclic_infra::{
     MIGRATOR,
     crypto::Keyring,
     export,
@@ -51,7 +51,7 @@ impl Server {
             inbound_domain: "alertes.exemple.fr".to_owned(),
             inbound_secret: Some(INBOUND_SECRET.to_owned().into()),
         };
-        let app = jobless_api::build(pool.clone(), keyring(), mailer.clone(), &settings).unwrap();
+        let app = enunclic_api::build(pool.clone(), keyring(), mailer.clone(), &settings).unwrap();
         let listener = tokio::net::TcpListener::bind(settings.http_addr)
             .await
             .unwrap();
@@ -682,7 +682,7 @@ impl Server {
         self.client
             .post(format!("{}/hooks/inbound-email", self.base))
             .bearer_auth(secret)
-            .header("x-jobless-recipient", to)
+            .header("x-enunclic-recipient", to)
             .body(mail.to_owned())
             .send()
             .await
@@ -692,7 +692,7 @@ impl Server {
 
     /// Offres privées et résultats du matching, lus dans l'export du compte.
     async fn archive(&self, token: &str, user: uuid::Uuid) -> Value {
-        jobless_infra::matching::run(&self.pool, &keyring(), user)
+        enunclic_infra::matching::run(&self.pool, &keyring(), user)
             .await
             .unwrap();
         let (_, export) = self
@@ -842,6 +842,10 @@ async fn a_cv_upload_is_checked(pool: PgPool) {
 
     let (_, today) = server.get("/selections/today", t).await;
     assert_eq!(today["status"], "pending");
+    let date = today["date"]
+        .as_str()
+        .expect("une date AAAA-MM-JJ, comme l'annonce OpenAPI");
+    assert_eq!((date.len(), date.as_bytes()[4]), (10, b'-'));
     assert_eq!(today["missing"], json!(["confirmed_facts", "job_titles"]));
     let unknown = json!({ "offer_id": uuid::Uuid::now_v7() });
     let (status, body) = server

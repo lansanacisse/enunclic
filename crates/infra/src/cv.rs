@@ -4,11 +4,11 @@
 
 use std::{collections::HashMap, time::Duration};
 
-use garde::Validate;
-use jobless_domain::{
+use enunclic_domain::{
     fact_check::is_grounded,
     profile::{FactContent, LanguageLevel, MAX_FACTS},
 };
+use garde::Validate;
 use serde::Deserialize;
 use serde_json::json;
 use sqlx::PgPool;

@@ -1,4 +1,4 @@
-use jobless_domain::session::{REFRESH_LIFETIME, RefreshDecision, RefreshToken, decide_refresh};
+use enunclic_domain::session::{REFRESH_LIFETIME, RefreshDecision, RefreshToken, decide_refresh};
 use sqlx::PgPool;
 use time::OffsetDateTime;
 use uuid::Uuid;

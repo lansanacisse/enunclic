@@ -1,4 +1,4 @@
-use jobless_domain::offer::{Offer, OfferSource};
+use enunclic_domain::offer::{Offer, OfferSource};
 use serde::Serialize;
 use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;

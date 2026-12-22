@@ -1,12 +1,12 @@
 [package]
-name = "jobless-worker"
+name = "enunclic-worker"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
-jobless-infra.workspace = true
+enunclic-infra.workspace = true
 anyhow.workspace = true
 apalis.workspace = true
 apalis-core.workspace = true

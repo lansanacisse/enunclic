@@ -44,7 +44,7 @@ impl Modify for BearerScheme {
 
 #[derive(OpenApi)]
 #[openapi(
-    info(title = "Jobless", description = "API de l'extension Jobless. Erreurs au format RFC 9457."),
+    info(title = "Enunclic", description = "API de l'extension Enunclic. Erreurs au format RFC 9457."),
     modifiers(&BearerScheme),
     components(schemas(crate::error::Problem))
 )]

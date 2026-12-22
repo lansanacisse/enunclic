@@ -1,6 +1,6 @@
 //! Ce que les traitements IA ont besoin de savoir d'un compte.
 
-use jobless_domain::{
+use enunclic_domain::{
     consent::ConsentPurpose,
     criteria::Criteria,
     privacy::Redactor,

@@ -1,7 +1,7 @@
 //! Jetons et codes : seule leur empreinte est conservée.
 
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-use jobless_domain::account::code_from_random;
+use enunclic_domain::account::code_from_random;
 use uuid::Uuid;
 
 use crate::crypto::{CryptoError, random, sha256};

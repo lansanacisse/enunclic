@@ -1,8 +1,8 @@
 //! Reconnaît l'adresse d'une offre et la débarrasse de ses paramètres de suivi.
 //!
-//! L'adresse est seulement lue : Jobless n'ouvre jamais ces pages.
+//! L'adresse est seulement lue : Enunclic n'ouvre jamais ces pages.
 
-use jobless_domain::offer::OfferSource;
+use enunclic_domain::offer::OfferSource;
 use reqwest::Url;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

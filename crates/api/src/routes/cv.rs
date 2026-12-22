@@ -5,8 +5,8 @@ use axum::{
     http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Response},
 };
-use jobless_domain::consent::ConsentPurpose;
-use jobless_infra::{cv, store};
+use enunclic_domain::consent::ConsentPurpose;
+use enunclic_infra::{cv, store};
 use serde::Serialize;
 use time::OffsetDateTime;
 use utoipa::ToSchema;

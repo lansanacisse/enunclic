@@ -6,7 +6,7 @@ use anyhow::Context;
 use apalis::prelude::*;
 use apalis_core::backend::Vacuum;
 use apalis_redis::{Config, RedisStorage};
-use jobless_infra::{
+use enunclic_infra::{
     InfraError, applications,
     crypto::Keyring,
     cv, export,
@@ -74,7 +74,7 @@ async fn main() -> anyhow::Result<()> {
         .await
         .map_err(|_| anyhow::anyhow!("connexion à Redis impossible"))?;
     let config = Config::default()
-        .queue("jobless")
+        .queue("enunclic")
         .heartbeat_interval(HEARTBEAT)
         .missed_heartbeats(MISSED_HEARTBEATS)
         .persist_results(false);
@@ -102,7 +102,7 @@ async fn main() -> anyhow::Result<()> {
     tracing::info!("worker prêt");
     // Une coupure de Redis arrête apalis : on le relance jusqu'à la demande d'arrêt.
     loop {
-        let run = WorkerBuilder::new(format!("jobless-{}", Uuid::now_v7()))
+        let run = WorkerBuilder::new(format!("enunclic-{}", Uuid::now_v7()))
             .backend(storage.clone())
             .concurrency(CONCURRENCY)
             .data(context.clone())

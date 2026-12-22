@@ -2,26 +2,26 @@
 x-app: &app
   build:
     context: .
-    target: jobless
-  image: jobless-backend:dev
+    target: enunclic
+  image: enunclic-backend:dev
   env_file: .env
   environment:
-    JOBLESS_DATABASE_URL: postgres://jobless:${POSTGRES_PASSWORD}@postgres:5432/jobless
-    JOBLESS_REDIS_URL: redis://redis:6379
-    JOBLESS_SMTP_URL: smtp://mailpit:1025
-    JOBLESS_MAIL_FROM: Jobless <bonjour@jobless.localhost>
-    JOBLESS_HTTP_ADDR: 0.0.0.0:8080
-    JOBLESS_IMPORT_EVERY_MINUTES: ${JOBLESS_IMPORT_EVERY_MINUTES:-1}
+    ENUNCLIC_DATABASE_URL: postgres://enunclic:${POSTGRES_PASSWORD}@postgres:5432/enunclic
+    ENUNCLIC_REDIS_URL: redis://redis:6379
+    ENUNCLIC_SMTP_URL: smtp://mailpit:1025
+    ENUNCLIC_MAIL_FROM: Enunclic <bonjour@enunclic.localhost>
+    ENUNCLIC_HTTP_ADDR: 0.0.0.0:8080
+    ENUNCLIC_IMPORT_EVERY_MINUTES: ${ENUNCLIC_IMPORT_EVERY_MINUTES:-1}
     # Offres fictives par défaut. Pour la vraie API, définir ces quatre valeurs dans .env.
-    JOBLESS_FT_CLIENT_ID: ${JOBLESS_FT_CLIENT_ID:-fictif}
-    JOBLESS_FT_CLIENT_SECRET: ${JOBLESS_FT_CLIENT_SECRET:-fictif}
-    JOBLESS_FT_TOKEN_URL: ${JOBLESS_FT_TOKEN_URL:-http://offres-fictives:8090/token}
-    JOBLESS_FT_API_URL: ${JOBLESS_FT_API_URL:-http://offres-fictives:8090}
+    ENUNCLIC_FT_CLIENT_ID: ${ENUNCLIC_FT_CLIENT_ID:-fictif}
+    ENUNCLIC_FT_CLIENT_SECRET: ${ENUNCLIC_FT_CLIENT_SECRET:-fictif}
+    ENUNCLIC_FT_TOKEN_URL: ${ENUNCLIC_FT_TOKEN_URL:-http://offres-fictives:8090/token}
+    ENUNCLIC_FT_API_URL: ${ENUNCLIC_FT_API_URL:-http://offres-fictives:8090}
     # Modèle fictif par défaut. Pour Mistral, définir la clé et l'adresse dans .env.
-    JOBLESS_MISTRAL_API_KEY: ${JOBLESS_MISTRAL_API_KEY:-fictif}
-    JOBLESS_MISTRAL_API_URL: ${JOBLESS_MISTRAL_API_URL:-http://modele-fictif:8091}
-    JOBLESS_SELECTION_EVERY_MINUTES: ${JOBLESS_SELECTION_EVERY_MINUTES:-1}
-    JOBLESS_SELECTION_FROM_HOUR: ${JOBLESS_SELECTION_FROM_HOUR:-0}
+    ENUNCLIC_MISTRAL_API_KEY: ${ENUNCLIC_MISTRAL_API_KEY:-fictif}
+    ENUNCLIC_MISTRAL_API_URL: ${ENUNCLIC_MISTRAL_API_URL:-http://modele-fictif:8091}
+    ENUNCLIC_SELECTION_EVERY_MINUTES: ${ENUNCLIC_SELECTION_EVERY_MINUTES:-1}
+    ENUNCLIC_SELECTION_FROM_HOUR: ${ENUNCLIC_SELECTION_FROM_HOUR:-0}
   read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
@@ -30,13 +30,13 @@ services:
   postgres:
     image: postgres:16
     environment:
-      POSTGRES_USER: jobless
-      POSTGRES_DB: jobless
+      POSTGRES_USER: enunclic
+      POSTGRES_DB: enunclic
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports: ["127.0.0.1:5432:5432"]
     volumes: ["postgres:/var/lib/postgresql/data"]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U jobless -h 127.0.0.1"]
+      test: ["CMD-SHELL", "pg_isready -U enunclic -h 127.0.0.1"]
       interval: 2s
       retries: 30
 
@@ -59,18 +59,18 @@ services:
     build:
       context: .
       target: offres-fictives
-    image: jobless-offres-fictives:dev
+    image: enunclic-offres-fictives:dev
     ports: ["127.0.0.1:8090:8090"]
 
   modele-fictif:
     build:
       context: .
       target: modele-fictif
-    image: jobless-modele-fictif:dev
+    image: enunclic-modele-fictif:dev
 
   migrate:
     <<: *app
-    command: ["jobless-api", "migrate"]
+    command: ["enunclic-api", "migrate"]
     depends_on:
       postgres: { condition: service_healthy }
 
@@ -82,7 +82,7 @@ services:
 
   worker:
     <<: *app
-    command: ["jobless-worker"]
+    command: ["enunclic-worker"]
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }

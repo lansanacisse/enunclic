@@ -1,4 +1,4 @@
-use jobless_domain::profile::Identity;
+use enunclic_domain::profile::Identity;
 use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 

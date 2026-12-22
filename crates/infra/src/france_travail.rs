@@ -2,7 +2,7 @@
 
 use std::{sync::Arc, time::Duration};
 
-use jobless_domain::{
+use enunclic_domain::{
     criteria::ContractType,
     offer::{Offer, Salary, detect_remote},
 };
@@ -83,7 +83,7 @@ impl FranceTravail {
         // Échoue notamment si le système n'a pas de certificats racine.
         let http = Client::builder()
             .timeout(Duration::from_secs(20))
-            .user_agent("Jobless/0.1")
+            .user_agent("Enunclic/0.1")
             .build()
             .map_err(|_| FranceTravailError::Client)?;
         Ok(Some(Self(Arc::new(Inner {

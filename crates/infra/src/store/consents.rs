@@ -1,4 +1,4 @@
-use jobless_domain::consent::{ConsentPurpose, is_active};
+use enunclic_domain::consent::{ConsentPurpose, is_active};
 use serde::Serialize;
 use sqlx::PgPool;
 use time::OffsetDateTime;

@@ -1,6 +1,6 @@
 use axum::{Json, extract::State, http::StatusCode};
-use jobless_domain::account::{EmailAddress, check_password, normalize_code};
-use jobless_infra::{
+use enunclic_domain::account::{EmailAddress, check_password, normalize_code};
+use enunclic_infra::{
     codes::new_code,
     mail::Mail,
     store::{

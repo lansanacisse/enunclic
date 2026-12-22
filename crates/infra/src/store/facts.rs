@@ -1,4 +1,4 @@
-use jobless_domain::profile::{FactContent, FactLinkError, MAX_FACTS};
+use enunclic_domain::profile::{FactContent, FactLinkError, MAX_FACTS};
 use serde::Serialize;
 use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;

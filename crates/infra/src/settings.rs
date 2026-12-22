@@ -1,6 +1,6 @@
-//! Configuration par variables d'environnement, préfixe `JOBLESS_`.
+//! Configuration par variables d'environnement, préfixe `ENUNCLIC_`.
 //!
-//! `JOBLESS_X_FILE=/chemin` lit la valeur de `JOBLESS_X` dans un fichier. C'est la forme sous
+//! `ENUNCLIC_X_FILE=/chemin` lit la valeur de `ENUNCLIC_X` dans un fichier. C'est la forme sous
 //! laquelle les gestionnaires de secrets montent les clés en production.
 
 use std::{collections::HashMap, net::SocketAddr};
@@ -9,7 +9,7 @@ use config::{Config, ConfigError, Environment};
 use secrecy::SecretString;
 use serde::{Deserialize, de::DeserializeOwned};
 
-const PREFIX: &str = "JOBLESS_";
+const PREFIX: &str = "ENUNCLIC_";
 
 #[derive(Debug, Deserialize)]
 pub struct DatabaseSettings {
@@ -99,7 +99,7 @@ fn default_capture_sites() -> String {
     "apec".to_owned()
 }
 fn default_inbound_domain() -> String {
-    "alertes.jobless.localhost".to_owned()
+    "alertes.enunclic.localhost".to_owned()
 }
 fn default_import_minutes() -> u32 {
     360
@@ -153,7 +153,7 @@ fn from_vars<T: DeserializeOwned>(
     }
     Config::builder()
         .add_source(
-            Environment::with_prefix("JOBLESS")
+            Environment::with_prefix("ENUNCLIC")
                 .prefix_separator("_")
                 .try_parsing(true)
                 .source(Some(values)),
@@ -176,11 +176,11 @@ mod tests {
 
     #[test]
     fn a_secret_file_wins_over_the_variable() {
-        let path = std::env::temp_dir().join(format!("jobless-{}", uuid::Uuid::now_v7()));
+        let path = std::env::temp_dir().join(format!("enunclic-{}", uuid::Uuid::now_v7()));
         std::fs::write(&path, "redis://fichier\n").unwrap();
         let settings: WorkerSettings = from_vars(vars(&[
-            ("JOBLESS_REDIS_URL", "redis://variable"),
-            ("JOBLESS_REDIS_URL_FILE", path.to_str().unwrap()),
+            ("ENUNCLIC_REDIS_URL", "redis://variable"),
+            ("ENUNCLIC_REDIS_URL_FILE", path.to_str().unwrap()),
         ]))
         .unwrap();
         std::fs::remove_file(path).unwrap();
@@ -194,7 +194,7 @@ mod tests {
             .to_string();
         assert!(error.contains("database_url"), "{error}");
         let settings: DatabaseSettings = from_vars(vars(&[(
-            "JOBLESS_DATABASE_URL",
+            "ENUNCLIC_DATABASE_URL",
             "postgres://u:motdepasse@h/b",
         )]))
         .unwrap();

@@ -1,4 +1,4 @@
-//! API HTTP de Jobless.
+//! API HTTP d'Enunclic.
 
 mod auth;
 mod error;
@@ -10,8 +10,8 @@ use std::sync::Arc;
 
 use anyhow::Context;
 use axum::{Router, extract::DefaultBodyLimit};
-use jobless_domain::offer::OfferSource;
-use jobless_infra::{
+use enunclic_domain::offer::OfferSource;
+use enunclic_infra::{
     crypto::Keyring, mail::Mailer, password::PasswordHasher, settings::ApiSettings,
 };
 use secrecy::{ExposeSecret, SecretString};
@@ -50,7 +50,7 @@ pub fn build(
     if let Some(secret) = &settings.inbound_secret {
         anyhow::ensure!(
             secret.expose_secret().len() >= 32,
-            "JOBLESS_INBOUND_SECRET doit faire au moins 32 caractères"
+            "ENUNCLIC_INBOUND_SECRET doit faire au moins 32 caractères"
         );
     }
     let state = Arc::new(App {
@@ -100,7 +100,7 @@ fn capture_sites(raw: &str) -> anyhow::Result<Vec<OfferSource>> {
             "wttj" => Ok(OfferSource::Wttj),
             "hellowork" => Ok(OfferSource::Hellowork),
             _ => anyhow::bail!(
-                "JOBLESS_CAPTURE_SITES : site inconnu, attendu apec, wttj ou hellowork"
+                "ENUNCLIC_CAPTURE_SITES : site inconnu, attendu apec, wttj ou hellowork"
             ),
         })
         .collect()

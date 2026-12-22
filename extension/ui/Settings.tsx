@@ -13,7 +13,7 @@ import { ErrorNote, Field, Note, onSubmit, useAction, useLoad } from './kit';
 
 const PURPOSES: Record<Consent['purpose'], [string, string]> = {
   ai_processing: ['Analyse par l’IA', 'Lecture du CV, score des offres et rédaction. Votre nom et votre employeur sont masqués.'],
-  email_alerts: ['Lecture de vos alertes', 'Les alertes que vous transférez à votre adresse Jobless. Le message n’est pas conservé.'],
+  email_alerts: ['Lecture de vos alertes', 'Les alertes que vous transférez à votre adresse Enunclic. Le message n’est pas conservé.'],
   offer_capture: ['Enregistrement d’une offre affichée', 'Seulement quand vous cliquez. Servira avec les sites d’emploi.'],
 };
 
@@ -45,7 +45,7 @@ export function SettingsView(props: { consents: Consent[]; onChanged: () => Prom
       <section>
         <h2>Affichage</h2>
         <button type="button" onClick={() => void browser.tabs.create({ url: browser.runtime.getURL('/page.html') })}>
-          Ouvrir Jobless dans un onglet
+          Ouvrir Enunclic dans un onglet
         </button>
       </section>
       <section>
@@ -93,7 +93,7 @@ function ExportData() {
         if (state.status === 'failed') break;
         if (state.status === 'done') {
           const url = URL.createObjectURL(new Blob([JSON.stringify(state.archive, null, 2)], { type: 'application/json' }));
-          Object.assign(document.createElement('a'), { href: url, download: 'jobless-mes-donnees.json' }).click();
+          Object.assign(document.createElement('a'), { href: url, download: 'enunclic-mes-donnees.json' }).click();
           setTimeout(() => URL.revokeObjectURL(url), 10_000);
           return;
         }
@@ -104,7 +104,7 @@ function ExportData() {
   return (
     <section>
       <h2>Vos données</h2>
-      <p>Tout ce que Jobless sait de vous, dans un fichier. Il contient votre CV, gardez-le en lieu sûr.</p>
+      <p>Tout ce qu’Enunclic sait de vous, dans un fichier. Il contient votre CV, gardez-le en lieu sûr.</p>
       <button type="button" disabled={busy} onClick={download}>{busy ? 'Préparation' : 'Télécharger mes données'}</button>
       {failed && <Note>L’export n’a pas abouti. Réessayez dans quelques minutes.</Note>}
       <ErrorNote problem={problem} />

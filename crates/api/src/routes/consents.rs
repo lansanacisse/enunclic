@@ -1,6 +1,6 @@
 use axum::{Json, extract::State};
-use jobless_domain::consent::{ConsentPurpose, is_active};
-use jobless_infra::store;
+use enunclic_domain::consent::{ConsentPurpose, is_active};
+use enunclic_infra::store;
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use utoipa::ToSchema;

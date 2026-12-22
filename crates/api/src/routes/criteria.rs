@@ -1,6 +1,6 @@
 use axum::{Json, extract::State};
-use jobless_domain::criteria::Criteria;
-use jobless_infra::store;
+use enunclic_domain::criteria::Criteria;
+use enunclic_infra::store;
 use serde::Serialize;
 use utoipa::ToSchema;
 

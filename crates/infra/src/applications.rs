@@ -2,7 +2,7 @@
 //!
 //! Rien n'est envoyé d'ici. L'utilisateur relit, approuve, puis clique lui-même sur le site.
 
-use jobless_domain::{
+use enunclic_domain::{
     application::ApplicationStatus,
     fact_check::{Finding, Sources, check, check_answer},
 };

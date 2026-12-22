@@ -1,6 +1,6 @@
 //! Score fin et sélection quotidienne, cinq offres au plus.
 
-use jobless_domain::fact_check::{Sources, check};
+use enunclic_domain::fact_check::{Sources, check};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sqlx::PgPool;

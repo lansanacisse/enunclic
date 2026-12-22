@@ -1,4 +1,4 @@
-use jobless_domain::criteria::{ContractType, Criteria, Location, PrivateCriteria, RemoteMode};
+use enunclic_domain::criteria::{ContractType, Criteria, Location, PrivateCriteria, RemoteMode};
 use sqlx::PgPool;
 use uuid::Uuid;
 

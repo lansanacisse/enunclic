@@ -1,4 +1,4 @@
-# Jobless
+# Enunclic
 
 Assistant de candidature pour les cadres en France : une extension Chrome et Firefox, un backend Rust.
 L'extension remplit, l'humain envoie.
@@ -28,11 +28,11 @@ Pour voir le parcours complet, de l'inscription à la candidature (`curl` et `jq
 ```
 
 Les offres viennent d'un service fictif, qui imite l'API France Travail. Pour utiliser la vraie,
-définissez `JOBLESS_FT_CLIENT_ID`, `JOBLESS_FT_CLIENT_SECRET`, `JOBLESS_FT_TOKEN_URL` et
-`JOBLESS_FT_API_URL` dans `.env`, et espacez les imports avec `JOBLESS_IMPORT_EVERY_MINUTES=360`.
+définissez `ENUNCLIC_FT_CLIENT_ID`, `ENUNCLIC_FT_CLIENT_SECRET`, `ENUNCLIC_FT_TOKEN_URL` et
+`ENUNCLIC_FT_API_URL` dans `.env`, et espacez les imports avec `ENUNCLIC_IMPORT_EVERY_MINUTES=360`.
 
 Les textes viennent aussi d'un modèle fictif. Pour utiliser Mistral, définissez
-`JOBLESS_MISTRAL_API_KEY` et `JOBLESS_MISTRAL_API_URL=https://api.eu.mistral.ai` dans `.env`.
+`ENUNCLIC_MISTRAL_API_KEY` et `ENUNCLIC_MISTRAL_API_URL=https://api.eu.mistral.ai` dans `.env`.
 
 À la main :
 
@@ -54,7 +54,7 @@ chiffrées deviennent illisibles.
 Il faut Rust 1.94 ou plus récent et une base PostgreSQL 16. Chaque test crée puis supprime sa propre base.
 
 ```sh
-export DATABASE_URL=postgres://jobless:MOT_DE_PASSE@localhost:5432/jobless   # voir .env
+export DATABASE_URL=postgres://enunclic:MOT_DE_PASSE@localhost:5432/enunclic   # voir .env
 export SQLX_OFFLINE=true
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
@@ -69,7 +69,7 @@ sqlx migrate run
 cargo sqlx prepare --workspace -- --all-targets
 ```
 
-Après avoir modifié une route : `cargo run -p jobless-api -- openapi > openapi.json`.
+Après avoir modifié une route : `cargo run -p enunclic-api -- openapi > openapi.json`.
 
 ## Organisation
 
@@ -91,28 +91,28 @@ utiliser en production avec un gestionnaire de secrets.
 
 | Variable | Utilisée par | Rôle |
 | --- | --- | --- |
-| `JOBLESS_DATABASE_URL` | tous | PostgreSQL |
-| `JOBLESS_MASTER_KEYS` | API, worker | `id:base64,id:base64`, la première clé chiffre les nouveaux comptes |
-| `JOBLESS_EMAIL_HASH_KEY` | API, worker | Recherche des e-mails. Ne peut pas changer une fois des comptes créés |
-| `JOBLESS_JWT_SECRET` | API | 32 caractères au moins |
-| `JOBLESS_SMTP_URL`, `JOBLESS_MAIL_FROM` | API | Envoi des e-mails |
-| `JOBLESS_REDIS_URL` | worker | File de tâches |
-| `JOBLESS_FT_CLIENT_ID`, `JOBLESS_FT_CLIENT_SECRET` | worker | Identifiants France Travail. Sans eux, pas d'import |
-| `JOBLESS_FT_TOKEN_URL`, `JOBLESS_FT_API_URL` | worker | Adresses de la vraie API par défaut |
-| `JOBLESS_IMPORT_EVERY_MINUTES` | worker | 360 par défaut |
-| `JOBLESS_MISTRAL_API_KEY` | worker | Sans elle, ni CV, ni sélection, ni lettre |
-| `JOBLESS_MISTRAL_API_URL` | worker | `https://api.eu.mistral.ai` par défaut, pour un traitement en Europe |
-| `JOBLESS_MISTRAL_FAST_MODEL` | worker | Lecture de CV et score, `mistral-small-latest` par défaut |
-| `JOBLESS_MISTRAL_WRITING_MODEL` | worker | Lettres, `mistral-medium-latest` par défaut |
-| `JOBLESS_SELECTION_FROM_HOUR` | worker | 5 par défaut, heure de Paris |
-| `JOBLESS_SELECTION_EVERY_MINUTES` | worker | 30 par défaut |
-| `JOBLESS_CAPTURE_SITES` | API | Sites autorisés : `apec` par défaut, `wttj` et `hellowork` possibles |
-| `JOBLESS_INBOUND_DOMAIN` | API | Domaine des adresses de réception des alertes |
-| `JOBLESS_INBOUND_SECRET` | API | Secret du service d'e-mail entrant, 32 caractères au moins. Sans lui, réception fermée |
-| `JOBLESS_HTTP_ADDR` | API | `127.0.0.1:8080` par défaut |
-| `JOBLESS_TRUST_PROXY` | API | `true` seulement derrière un proxy qui complète `X-Forwarded-For` |
-| `JOBLESS_AUTH_REQUESTS_PER_MINUTE` | API | 10 par défaut, par adresse IP |
-| `JOBLESS_REQUESTS_PER_MINUTE` | API | 120 par défaut, par adresse IP et par compte |
+| `ENUNCLIC_DATABASE_URL` | tous | PostgreSQL |
+| `ENUNCLIC_MASTER_KEYS` | API, worker | `id:base64,id:base64`, la première clé chiffre les nouveaux comptes |
+| `ENUNCLIC_EMAIL_HASH_KEY` | API, worker | Recherche des e-mails. Ne peut pas changer une fois des comptes créés |
+| `ENUNCLIC_JWT_SECRET` | API | 32 caractères au moins |
+| `ENUNCLIC_SMTP_URL`, `ENUNCLIC_MAIL_FROM` | API | Envoi des e-mails |
+| `ENUNCLIC_REDIS_URL` | worker | File de tâches |
+| `ENUNCLIC_FT_CLIENT_ID`, `ENUNCLIC_FT_CLIENT_SECRET` | worker | Identifiants France Travail. Sans eux, pas d'import |
+| `ENUNCLIC_FT_TOKEN_URL`, `ENUNCLIC_FT_API_URL` | worker | Adresses de la vraie API par défaut |
+| `ENUNCLIC_IMPORT_EVERY_MINUTES` | worker | 360 par défaut |
+| `ENUNCLIC_MISTRAL_API_KEY` | worker | Sans elle, ni CV, ni sélection, ni lettre |
+| `ENUNCLIC_MISTRAL_API_URL` | worker | `https://api.eu.mistral.ai` par défaut, pour un traitement en Europe |
+| `ENUNCLIC_MISTRAL_FAST_MODEL` | worker | Lecture de CV et score, `mistral-small-latest` par défaut |
+| `ENUNCLIC_MISTRAL_WRITING_MODEL` | worker | Lettres, `mistral-medium-latest` par défaut |
+| `ENUNCLIC_SELECTION_FROM_HOUR` | worker | 5 par défaut, heure de Paris |
+| `ENUNCLIC_SELECTION_EVERY_MINUTES` | worker | 30 par défaut |
+| `ENUNCLIC_CAPTURE_SITES` | API | Sites autorisés : `apec` par défaut, `wttj` et `hellowork` possibles |
+| `ENUNCLIC_INBOUND_DOMAIN` | API | Domaine des adresses de réception des alertes |
+| `ENUNCLIC_INBOUND_SECRET` | API | Secret du service d'e-mail entrant, 32 caractères au moins. Sans lui, réception fermée |
+| `ENUNCLIC_HTTP_ADDR` | API | `127.0.0.1:8080` par défaut |
+| `ENUNCLIC_TRUST_PROXY` | API | `true` seulement derrière un proxy qui complète `X-Forwarded-For` |
+| `ENUNCLIC_AUTH_REQUESTS_PER_MINUTE` | API | 10 par défaut, par adresse IP |
+| `ENUNCLIC_REQUESTS_PER_MINUTE` | API | 120 par défaut, par adresse IP et par compte |
 
 ## Règles éliminatoires
 
@@ -141,7 +141,7 @@ la relecture obligatoire. Le code est dans `crates/domain/src/fact_check.rs`.
 ## Recevoir les alertes e-mail
 
 Le service d'e-mail entrant doit envoyer chaque message brut à `POST /hooks/inbound-email`, avec les
-en-têtes `Authorization: Bearer <JOBLESS_INBOUND_SECRET>` et `X-Jobless-Recipient: <destinataire>`.
+en-têtes `Authorization: Bearer <ENUNCLIC_INBOUND_SECRET>` et `X-Enunclic-Recipient: <destinataire>`.
 Le message n'est pas conservé. Seuls les liens directs vers une offre sont lus. Les liens de suivi
 sont ignorés, car les résoudre obligerait à visiter le site.
 

@@ -7,9 +7,9 @@ export default defineConfig({
   browser: 'firefox',
   manifestVersion: 3,
   manifest: ({ browser }) => ({
-    name: 'Jobless',
+    name: 'Enunclic',
     description: 'Chaque matin, une courte sélection d’offres et une candidature à relire.',
-    action: { default_title: 'Ouvrir Jobless' },
+    action: { default_title: 'Ouvrir Enunclic' },
     permissions: ['storage'],
     // Un motif d'adresse ne peut pas contenir de port : le navigateur le refuse.
     host_permissions: [`${api.protocol}//${api.hostname}/*`],
@@ -27,9 +27,9 @@ export default defineConfig({
     },
     ...(browser === 'firefox' && { browser_specific_settings: {
       gecko: {
-        id: 'jobless@lansanacisse.github.io',
+        id: 'enunclic@lansanacisse.github.io',
         strict_min_version: '140.0',
-        // Données envoyées au serveur Jobless, annoncées par Firefox à l'installation.
+        // Données envoyées au serveur Enunclic, annoncées par Firefox à l'installation.
         data_collection_permissions: {
           required: ['personallyIdentifyingInfo', 'authenticationInfo', 'locationInfo'],
         },

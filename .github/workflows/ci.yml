@@ -28,7 +28,7 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
       - name: La description OpenAPI est à jour
-        run: cargo run -q -p jobless-api -- openapi | diff - openapi.json
+        run: cargo run -q -p enunclic-api -- openapi | diff - openapi.json
 
   complet:
     runs-on: ubuntu-latest

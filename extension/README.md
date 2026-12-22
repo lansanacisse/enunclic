@@ -1,4 +1,4 @@
-# Extension Jobless
+# Extension Enunclic
 
 Une seule base TypeScript (WXT et Preact), deux versions : Firefox et Chrome.
 
@@ -13,7 +13,7 @@ npm run build
 ```
 
 **Chrome** : ouvrir `chrome://extensions`, activer « Mode développeur », cliquer sur « Charger l'extension
-non empaquetée » et choisir le dossier `.output/chrome-mv3`. Cliquer ensuite sur l'icône Jobless.
+non empaquetée » et choisir le dossier `.output/chrome-mv3`. Cliquer ensuite sur l'icône Enunclic.
 
 **Firefox 140 ou plus récent** : ouvrir `about:debugging#/runtime/this-firefox`, cliquer sur « Charger un module
 complémentaire temporaire » et choisir `.output/firefox-mv3/manifest.json`. Firefox le retire à sa fermeture.

@@ -1,4 +1,4 @@
-//! Règles métier de Jobless. Aucune entrée-sortie ici : tout se teste sans base ni réseau.
+//! Règles métier d'Enunclic. Aucune entrée-sortie ici : tout se teste sans base ni réseau.
 
 pub mod account;
 pub mod application;

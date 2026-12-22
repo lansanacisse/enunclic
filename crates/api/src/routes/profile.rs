@@ -3,15 +3,15 @@ use axum::{
     extract::{Path, State},
     http::{HeaderMap, StatusCode},
 };
-use garde::Validate;
-use jobless_domain::profile::{FactContent, Identity, IdentityPatch};
-use jobless_infra::{
+use enunclic_domain::profile::{FactContent, Identity, IdentityPatch};
+use enunclic_infra::{
     crypto::sha256,
     store::{
         self,
         facts::{Fact, FactChange, FactOutcome, NewFact},
     },
 };
+use garde::Validate;
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use utoipa::ToSchema;

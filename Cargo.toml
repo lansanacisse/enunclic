@@ -11,8 +11,8 @@ publish = false
 [workspace.dependencies]
 fake-france-travail = { path = "crates/fake-france-travail" }
 fake-mistral = { path = "crates/fake-mistral" }
-jobless-domain = { path = "crates/domain" }
-jobless-infra = { path = "crates/infra" }
+enunclic-domain = { path = "crates/domain" }
+enunclic-infra = { path = "crates/infra" }
 anyhow = "1.0.105"
 apalis = "1.5.0"
 apalis-core = "1.5.0"

@@ -1,5 +1,5 @@
 use anyhow::{Context, bail};
-use jobless_infra::{
+use enunclic_infra::{
     MIGRATOR,
     crypto::Keyring,
     mail::Mailer,
@@ -12,7 +12,7 @@ use tokio::{net::TcpListener, signal};
 async fn main() -> anyhow::Result<()> {
     match std::env::args().nth(1).as_deref() {
         Some("openapi") => {
-            println!("{}", jobless_api::openapi().to_pretty_json()?);
+            println!("{}", enunclic_api::openapi().to_pretty_json()?);
             Ok(())
         }
         Some("migrate") => {
@@ -37,7 +37,7 @@ async fn serve() -> anyhow::Result<()> {
     let pool = store::connect(&database.database_url, database.database_pool).await?;
     let keyring = Keyring::new(&keys.master_keys, &keys.email_hash_key)?;
     let mailer = Mailer::smtp(&api.smtp_url, &api.mail_from)?;
-    let app = jobless_api::build(pool, keyring, mailer, &api)?;
+    let app = enunclic_api::build(pool, keyring, mailer, &api)?;
 
     let listener = TcpListener::bind(api.http_addr)
         .await

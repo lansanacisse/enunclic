@@ -1,5 +1,5 @@
 [package]
-name = "jobless-domain"
+name = "enunclic-domain"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

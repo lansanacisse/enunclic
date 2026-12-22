@@ -28,9 +28,9 @@ export function App() {
 function Permission({ onGranted }: { onGranted: () => void }) {
   return (
     <main class="auth">
-      <p class="brand">Jobless</p>
+      <p class="brand">Enunclic</p>
       <h1>Autoriser la connexion</h1>
-      <p>Firefox doit vous demander l’autorisation de joindre le serveur Jobless. Aucun autre site n’est concerné.</p>
+      <p>Firefox doit vous demander l’autorisation de joindre le serveur Enunclic. Aucun autre site n’est concerné.</p>
       <button type="button" class="primary"
         onClick={() => void browser.permissions.request(HOSTS).then((ok) => ok && onGranted())}>
         Autoriser

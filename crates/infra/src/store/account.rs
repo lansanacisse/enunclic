@@ -1,4 +1,4 @@
-use jobless_domain::account::EmailAddress;
+use enunclic_domain::account::EmailAddress;
 use sqlx::PgPool;
 use time::OffsetDateTime;
 use uuid::Uuid;

@@ -1,9 +1,9 @@
-//! Lecture des alertes e-mail que l'utilisateur transfère à son adresse Jobless.
+//! Lecture des alertes e-mail que l'utilisateur transfère à son adresse Enunclic.
 //!
 //! Seuls les liens directs vers une offre sont reconnus. Un lien de suivi, qui redirige vers
 //! l'offre, est ignoré : le résoudre obligerait à visiter le site.
 
-use jobless_domain::text::normalize;
+use enunclic_domain::text::normalize;
 use mail_parser::MessageParser;
 use scraper::{Html, Selector};
 

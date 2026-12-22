@@ -4,7 +4,7 @@ use axum::{
     extract::FromRequestParts,
     http::{header, request::Parts},
 };
-use jobless_infra::{crypto::UserKey, store};
+use enunclic_infra::{crypto::UserKey, store};
 use jsonwebtoken::{Algorithm, DecodingKey, EncodingKey, Header, Validation, decode, encode};
 use secrecy::{ExposeSecret, SecretString};
 use serde::{Deserialize, Serialize};
@@ -14,8 +14,8 @@ use uuid::Uuid;
 use crate::{AppState, error::ApiError};
 
 pub const ACCESS_LIFETIME_SECONDS: i64 = 600;
-const ISSUER: &str = "jobless";
-const AUDIENCE: &str = "jobless-extension";
+const ISSUER: &str = "enunclic";
+const AUDIENCE: &str = "enunclic-extension";
 
 #[derive(Serialize, Deserialize)]
 struct Claims {
@@ -37,7 +37,7 @@ impl AccessTokens {
         let secret = secret.expose_secret().as_bytes();
         anyhow::ensure!(
             secret.len() >= 32,
-            "JOBLESS_JWT_SECRET doit faire au moins 32 caractères"
+            "ENUNCLIC_JWT_SECRET doit faire au moins 32 caractères"
         );
         let mut validation = Validation::new(Algorithm::HS256);
         validation.leeway = 5;

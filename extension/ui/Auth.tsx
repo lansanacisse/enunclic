@@ -53,7 +53,7 @@ export function Auth({ expired, onSignedIn }: { expired: boolean; onSignedIn: ()
 
   return (
     <main class="auth">
-      <p class="brand">Jobless</p>
+      <p class="brand">Enunclic</p>
       {mode === 'login' && !expired && (
         <p class="lead">Chaque matin, cinq offres au plus, vraiment compatibles. Vous relisez, vous envoyez.</p>
       )}

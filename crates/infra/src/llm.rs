@@ -122,7 +122,7 @@ impl Llm {
         };
         let http = Client::builder()
             .timeout(Duration::from_secs(90))
-            .user_agent("Jobless/0.1")
+            .user_agent("Enunclic/0.1")
             .build()
             .map_err(|_| LlmError::Client)?;
         Ok(Self(Some(Arc::new(Inner {

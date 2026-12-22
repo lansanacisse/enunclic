@@ -1,5 +1,5 @@
 //! Imite l'API de Mistral, pour le développement et les tests. Aucun modèle derrière : les réponses
-//! sont fixes, avec des erreurs volontaires que Jobless doit repérer.
+//! sont fixes, avec des erreurs volontaires qu'Enunclic doit repérer.
 
 use axum::{
     Json, Router,

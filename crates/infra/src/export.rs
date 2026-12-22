@@ -3,7 +3,7 @@
 //! Chaque étape qui ajoute des données personnelles doit compléter `Archive`.
 
 use base64::{Engine, engine::general_purpose::STANDARD};
-use jobless_domain::{criteria::Criteria, profile::Identity};
+use enunclic_domain::{criteria::Criteria, profile::Identity};
 use serde::Serialize;
 use sqlx::PgPool;
 use time::OffsetDateTime;
@@ -144,7 +144,7 @@ pub async fn build(pool: &PgPool, keyring: &Keyring, export: Uuid) -> Result<()>
         return Ok(());
     };
     let archive = Archive {
-        format: "jobless-export-1",
+        format: "enunclic-export-1",
         generated_at: OffsetDateTime::now_utc(),
         account: Account {
             id: user,

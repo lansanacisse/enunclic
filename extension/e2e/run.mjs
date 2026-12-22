@@ -33,7 +33,7 @@ async function open() {
   const uuid = '3f1c9a52-6d0e-4b57-9c1e-7a2f4d8b6e10';
   const options = new firefox.Options()
     .addArguments('-headless')
-    .setPreference('extensions.webextensions.uuids', JSON.stringify({ 'jobless@lansanacisse.github.io': uuid }))
+    .setPreference('extensions.webextensions.uuids', JSON.stringify({ 'enunclic@lansanacisse.github.io': uuid }))
     .setPreference('intl.accept_languages', 'fr');
   // Donne accès aux fonctions internes, nécessaires pour ouvrir une page d'extension.
   const service = new firefox.ServiceBuilder().addArguments('--allow-system-access');

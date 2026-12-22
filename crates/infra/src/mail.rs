@@ -20,9 +20,9 @@ pub enum Mail {
 impl Mail {
     fn subject(&self) -> &'static str {
         match self {
-            Self::VerifyEmail { .. } => "Votre code Jobless",
-            Self::AlreadyRegistered => "Votre compte Jobless",
-            Self::ResetPassword { .. } => "Changer votre mot de passe Jobless",
+            Self::VerifyEmail { .. } => "Votre code Enunclic",
+            Self::AlreadyRegistered => "Votre compte Enunclic",
+            Self::ResetPassword { .. } => "Changer votre mot de passe Enunclic",
         }
     }
 

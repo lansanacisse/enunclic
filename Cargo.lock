@@ -994,6 +994,97 @@ dependencies = [
 ]
 
 [[package]]
+name = "enunclic-api"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "axum",
+ "enunclic-domain",
+ "enunclic-infra",
+ "garde",
+ "governor",
+ "jsonwebtoken",
+ "reqwest",
+ "secrecy",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "time",
+ "tokio",
+ "tower-http 0.7.1",
+ "tower_governor",
+ "tracing",
+ "utoipa",
+ "utoipa-axum",
+ "uuid",
+]
+
+[[package]]
+name = "enunclic-domain"
+version = "0.1.0"
+dependencies = [
+ "garde",
+ "proptest",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "time",
+ "utoipa",
+]
+
+[[package]]
+name = "enunclic-infra"
+version = "0.1.0"
+dependencies = [
+ "argon2",
+ "axum",
+ "base64 0.22.1",
+ "chacha20poly1305",
+ "config",
+ "enunclic-domain",
+ "fake-france-travail",
+ "fake-mistral",
+ "garde",
+ "getrandom 0.4.4",
+ "hmac",
+ "lettre",
+ "mail-parser",
+ "pdf-extract",
+ "reqwest",
+ "scraper",
+ "secrecy",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "sqlx",
+ "thiserror 2.0.21",
+ "time",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "utoipa",
+ "uuid",
+ "zeroize",
+]
+
+[[package]]
+name = "enunclic-worker"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "apalis",
+ "apalis-core",
+ "apalis-redis",
+ "enunclic-infra",
+ "secrecy",
+ "serde",
+ "sqlx",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1053,7 +1144,7 @@ name = "fake-france-travail"
 version = "0.1.0"
 dependencies = [
  "axum",
- "jobless-domain",
+ "enunclic-domain",
  "serde",
  "serde_json",
  "time",
@@ -1793,97 +1884,6 @@ checksum = "38c0b942f458fe50cdac086d2f946512305e5631e720728f2a61aabcd47a6264"
 dependencies = [
  "quote",
  "syn 2.0.119",
-]
-
-[[package]]
-name = "jobless-api"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "axum",
- "garde",
- "governor",
- "jobless-domain",
- "jobless-infra",
- "jsonwebtoken",
- "reqwest",
- "secrecy",
- "serde",
- "serde_json",
- "sqlx",
- "time",
- "tokio",
- "tower-http 0.7.1",
- "tower_governor",
- "tracing",
- "utoipa",
- "utoipa-axum",
- "uuid",
-]
-
-[[package]]
-name = "jobless-domain"
-version = "0.1.0"
-dependencies = [
- "garde",
- "proptest",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "time",
- "utoipa",
-]
-
-[[package]]
-name = "jobless-infra"
-version = "0.1.0"
-dependencies = [
- "argon2",
- "axum",
- "base64 0.22.1",
- "chacha20poly1305",
- "config",
- "fake-france-travail",
- "fake-mistral",
- "garde",
- "getrandom 0.4.4",
- "hmac",
- "jobless-domain",
- "lettre",
- "mail-parser",
- "pdf-extract",
- "reqwest",
- "scraper",
- "secrecy",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "sqlx",
- "thiserror 2.0.21",
- "time",
- "tokio",
- "tracing",
- "tracing-subscriber",
- "utoipa",
- "uuid",
- "zeroize",
-]
-
-[[package]]
-name = "jobless-worker"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "apalis",
- "apalis-core",
- "apalis-redis",
- "jobless-infra",
- "secrecy",
- "serde",
- "sqlx",
- "tokio",
- "tracing",
- "uuid",
 ]
 
 [[package]]

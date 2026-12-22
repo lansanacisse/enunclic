@@ -1,6 +1,6 @@
 //! Adresse de réception des alertes et messages reçus.
 
-use jobless_domain::{
+use enunclic_domain::{
     consent::ConsentPurpose,
     offer::{Offer, OfferSource, Salary},
 };

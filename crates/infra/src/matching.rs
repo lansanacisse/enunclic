@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use jobless_domain::{
+use enunclic_domain::{
     criteria::{ContractType, RemoteMode},
     matching::{Rule, ToCheck, Verdict, evaluate},
     offer::{Offer, Salary},

@@ -47,7 +47,7 @@ export function Onboarding(props: {
       {step === 'criteria' && <CriteriaForm criteria={criteria} onSaved={onDone} submit="Continuer" />}
       {step === 'cv' && (
         <>
-          <p>Jobless lit votre CV et en tire une liste d’éléments, que vous relirez juste après.</p>
+          <p>Enunclic lit votre CV et en tire une liste d’éléments, que vous relirez juste après.</p>
           <CvUpload onRead={onDone} />
         </>
       )}
@@ -62,7 +62,7 @@ function AiConsent({ consents, onDone }: { consents: Consent[]; onDone: () => Pr
   return (
     <>
       <p>
-        Pour lire votre CV, évaluer les offres et rédiger vos lettres, Jobless transmet des données à un modèle de
+        Pour lire votre CV, évaluer les offres et rédiger vos lettres, Enunclic transmet des données à un modèle de
         langage traité en Europe.
       </p>
       <dl class="terms">

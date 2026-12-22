@@ -43,7 +43,7 @@ export interface Commune {
 
 export const OFFLINE: Problem = {
   code: 'offline',
-  title: 'Le serveur Jobless ne répond pas. Vérifiez votre connexion, puis réessayez.',
+  title: 'Le serveur Enunclic ne répond pas. Vérifiez votre connexion, puis réessayez.',
   status: 0,
 };
 

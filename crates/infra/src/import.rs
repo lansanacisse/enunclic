@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use jobless_domain::offer::OfferSource;
+use enunclic_domain::offer::OfferSource;
 use sqlx::PgPool;
 use uuid::Uuid;
 

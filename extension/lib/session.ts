@@ -76,6 +76,7 @@ export class Session {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ refresh_token }),
+      signal: AbortSignal.timeout(30_000),
     });
     if (response.status === 401) {
       await this.close();

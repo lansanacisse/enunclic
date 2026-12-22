@@ -104,7 +104,7 @@ type FieldProps = {
   autocomplete?: string;
   placeholder?: string;
   required?: boolean;
-  onBlur?: () => void;
+  onBlur?: (event: FocusEvent) => void;
   onKeyDown?: (event: KeyboardEvent) => void;
   label: string;
   hint?: string;
@@ -170,8 +170,9 @@ export function Tags(props: {
 }) {
   const [draft, setDraft] = useState('');
   const { label, hint, value, onValue } = props;
-  const add = () => {
-    const text = draft.trim();
+  // On lit le champ plutôt que l'état, qui peut avoir une frappe de retard.
+  const add = (event: Event) => {
+    const text = (event.currentTarget as HTMLInputElement).value.trim();
     if (text.length >= 2 && !value.includes(text)) onValue([...value, text]);
     setDraft('');
   };
@@ -187,7 +188,7 @@ export function Tags(props: {
         onKeyDown={(event) => {
           if (event.key === 'Enter') {
             event.preventDefault();
-            add();
+            add(event);
           }
         }}
       />

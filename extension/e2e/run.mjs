@@ -136,7 +136,7 @@ try {
   await (await field('Métier recherché')).sendKeys('Contrôleur de gestion', Key.ENTER);
   await fill('Lieu', 'Lyon');
   const suggestion = By.xpath("//ul[@class='suggestions']//button[contains(., 'Lyon')][contains(., '69')]");
-  await click(suggestion, 10_000).catch((error) => {
+  await click(suggestion, 30_000).catch((error) => {
     if (process.env.CI) throw error;
     step('recherche de communes injoignable ici, étape passée');
   });
@@ -204,6 +204,9 @@ try {
   console.log(`Parcours complet réussi dans ${browser}`);
 } catch (error) {
   await capture('echec').catch(() => {});
+  console.error(await driver.executeScript(
+    'return [...document.querySelectorAll("input")].map((i) => `${i.type}=${i.type === "password" ? "" : i.value}`).join(" | ")',
+  ).catch(() => ''));
   console.error(await driver.findElement(By.css('body')).getText().catch(() => ''));
   throw error;
 } finally {

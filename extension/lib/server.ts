@@ -89,6 +89,7 @@ export class Server {
       method,
       cache: 'no-store',
       credentials: 'omit',
+      signal: AbortSignal.timeout(30_000),
     });
     const text = await response.text();
     const data: unknown = text ? parse(text) : null;
@@ -114,7 +115,11 @@ export class Server {
       boost: 'population',
       limit: '6',
     }).toString();
-    const response = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+    const response = await fetch(url, {
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      signal: AbortSignal.timeout(8_000),
+    });
     if (!response.ok) throw new Error('recherche de communes indisponible');
     return parseCommunes(await response.json());
   }

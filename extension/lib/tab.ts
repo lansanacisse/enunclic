@@ -79,8 +79,12 @@ export async function showSend(page: Read): Promise<boolean> {
   }
 }
 
+/** Un motif d'adresse ne peut pas contenir de port : Firefox le refuse. */
+const frameSite = (url: string) => ({ origins: [`https://${new URL(url).hostname}/*`] });
+
 /** Accès au cadre d'un autre site, demandé par le navigateur à l'utilisateur. À appeler pendant un clic. */
-export const allowFrame = (url: string) => browser.permissions.request({ origins: [`${new URL(url).origin}/*`] });
+export const allowFrame = (url: string) => browser.permissions.request(frameSite(url));
+export const isFrameAllowed = (url: string) => browser.permissions.contains(frameSite(url));
 
 /** Prévient à chaque nouveau clic sur l'icône. */
 export function onTarget(listener: () => void): () => void {

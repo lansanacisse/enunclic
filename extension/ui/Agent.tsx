@@ -23,7 +23,7 @@ import {
 import { AND, type FormField, fit } from '../lib/fields';
 import type { PageOffer } from '../lib/page';
 import { letterPdf, measureWith } from '../lib/pdf';
-import { type Page, allowFrame, fillPage, onTarget, readPage, showSend } from '../lib/tab';
+import { type Page, allowFrame, fillPage, isFrameAllowed, onTarget, readPage, showSend } from '../lib/tab';
 import { failure, highlight, label as statusLabel } from '../lib/text';
 import { Choices, ErrorNote, Field, Submit, onSubmit, onSubmitText, useAction } from './kit';
 
@@ -505,10 +505,15 @@ function EditAnswer(props: { value: string; options: string[]; busy: boolean; on
 
 /** Beaucoup d'entreprises affichent le formulaire de leur logiciel de recrutement dans leur page. */
 function FrameAccess({ url, onAllowed }: { url: string; onAllowed: () => void }) {
+  const [useless, setUseless] = useState(false);
+  useEffect(() => void isFrameAllowed(url).then(setUseless), [url]);
+  const direct = <a href={url} target="_blank" rel="noreferrer">ouvrez-le dans son propre onglet</a>;
+  // L'accès est donné, mais aucun formulaire n'y a été reconnu.
+  if (useless) return <p>Je ne reconnais pas de formulaire dans cette page. S’il est affiché, {direct}, puis cliquez sur mon icône.</p>;
   return (
     <>
       <p>Le formulaire vient d’un autre site, <strong>{new URL(url).hostname}</strong>, affiché dans cette page. Votre navigateur va vous demander si je peux y accéder.</p>
-      <button type="button" class="primary" onClick={() => void allowFrame(url).then((ok) => ok && onAllowed())}>Accéder au formulaire</button>
+      <button type="button" class="primary" onClick={() => void allowFrame(url).then((ok) => ok && onAllowed(), () => setUseless(true))}>Accéder au formulaire</button>
     </>
   );
 }

@@ -1,9 +1,10 @@
 use anyhow::{Context, bail};
 use enunclic_infra::{
     MIGRATOR,
+    chatgpt::ChatGpt,
     crypto::Keyring,
     mail::Mailer,
-    settings::{self, ApiSettings, DatabaseSettings, KeySettings},
+    settings::{self, ApiSettings, ChatGptSettings, DatabaseSettings, KeySettings},
     store, telemetry,
 };
 use tokio::{net::TcpListener, signal};
@@ -33,11 +34,12 @@ async fn serve() -> anyhow::Result<()> {
     let database: DatabaseSettings = settings::load().context("configuration")?;
     let keys: KeySettings = settings::load().context("configuration")?;
     let api: ApiSettings = settings::load().context("configuration")?;
+    let chatgpt: ChatGptSettings = settings::load().context("configuration")?;
 
     let pool = store::connect(&database.database_url, database.database_pool).await?;
     let keyring = Keyring::new(&keys.master_keys, &keys.email_hash_key)?;
     let mailer = Mailer::smtp(&api.smtp_url, &api.mail_from)?;
-    let app = enunclic_api::build(pool, keyring, mailer, &api)?;
+    let app = enunclic_api::build(pool, keyring, mailer, ChatGpt::new(chatgpt)?, &api)?;
 
     let listener = TcpListener::bind(api.http_addr)
         .await

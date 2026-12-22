@@ -12,7 +12,8 @@ use anyhow::Context;
 use axum::{Router, extract::DefaultBodyLimit};
 use enunclic_domain::offer::OfferSource;
 use enunclic_infra::{
-    crypto::Keyring, mail::Mailer, password::PasswordHasher, settings::ApiSettings,
+    chatgpt::ChatGpt, crypto::Keyring, mail::Mailer, password::PasswordHasher,
+    settings::ApiSettings,
 };
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::PgPool;
@@ -30,6 +31,7 @@ pub struct App {
     pub keyring: Keyring,
     pub mailer: Mailer,
     pub hasher: PasswordHasher,
+    chatgpt: Option<ChatGpt>,
     capture_sites: Vec<OfferSource>,
     inbound_domain: String,
     inbound_secret: Option<SecretString>,
@@ -44,6 +46,7 @@ pub fn build(
     pool: PgPool,
     keyring: Keyring,
     mailer: Mailer,
+    chatgpt: Option<ChatGpt>,
     settings: &ApiSettings,
 ) -> anyhow::Result<Router> {
     let cores = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
@@ -57,6 +60,7 @@ pub fn build(
         pool,
         keyring,
         mailer,
+        chatgpt,
         hasher: PasswordHasher::new(cores).context("préparation d'Argon2")?,
         capture_sites: capture_sites(&settings.capture_sites)?,
         inbound_domain: settings.inbound_domain.to_lowercase(),
@@ -68,6 +72,11 @@ pub fn build(
     let (private, _) = routes::private().split_for_parts();
     let public = limits::by_ip(
         public,
+        settings.auth_requests_per_minute,
+        settings.trust_proxy,
+    )?;
+    let returns = limits::by_ip(
+        routes::returns(),
         settings.auth_requests_per_minute,
         settings.trust_proxy,
     )?;
@@ -84,6 +93,7 @@ pub fn build(
     ));
     let api = Router::new()
         .nest("/v1", public.merge(private))
+        .merge(returns)
         .merge(routes::health())
         .layer(RequestBodyLimitLayer::new(MAX_BODY))
         .merge(Router::new().nest("/v1", uploads))

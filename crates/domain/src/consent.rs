@@ -8,6 +8,8 @@ use utoipa::ToSchema;
 pub enum ConsentPurpose {
     /// Envoi du profil, sans les coordonnées, à un modèle de langage.
     AiProcessing,
+    /// Même envoi, mais à OpenAI, avec le compte ChatGPT de l'utilisateur.
+    OpenaiProcessing,
     /// Enregistrement d'une offre lue ou collée, sur clic.
     OfferCapture,
     /// Lecture des alertes transférées par l'utilisateur.
@@ -15,12 +17,18 @@ pub enum ConsentPurpose {
 }
 
 impl ConsentPurpose {
-    pub const ALL: [Self; 3] = [Self::AiProcessing, Self::OfferCapture, Self::EmailAlerts];
+    pub const ALL: [Self; 4] = [
+        Self::AiProcessing,
+        Self::OpenaiProcessing,
+        Self::OfferCapture,
+        Self::EmailAlerts,
+    ];
 
     #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             Self::AiProcessing => "ai_processing",
+            Self::OpenaiProcessing => "openai_processing",
             Self::OfferCapture => "offer_capture",
             Self::EmailAlerts => "email_alerts",
         }

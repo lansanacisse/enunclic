@@ -2,6 +2,7 @@
 
 pub mod alerts;
 pub mod applications;
+pub mod chatgpt;
 pub mod codes;
 pub mod crypto;
 pub mod cv;

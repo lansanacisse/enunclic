@@ -76,7 +76,7 @@ function AiConsent({ consents, onDone }: { consents: Consent[]; onDone: () => Pr
         <dt>Jamais automatique</dt>
         <dd>Aucune candidature n’est envoyée sans que vous l’ayez relue et envoyée vous-même.</dd>
       </dl>
-      <p>Vous pouvez retirer cet accord à tout moment dans les réglages.</p>
+      <p>Vous pouvez retirer cet accord à tout moment dans les réglages. Si vous avez ChatGPT Plus ou Pro, vous pourrez aussi y connecter votre compte.</p>
       <ErrorNote problem={problem} />
       <button type="button" class="primary" disabled={busy || !consent}
         onClick={() => run(async () => { if (consent) await setConsent(consent, true); await onDone(); })}>

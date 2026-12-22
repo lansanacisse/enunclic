@@ -27,6 +27,7 @@ utoipa-axum.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+fake-mistral.workspace = true
 tokio.workspace = true
 reqwest.workspace = true
 

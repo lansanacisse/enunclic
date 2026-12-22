@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO chatgpt_accounts (user_id, content_enc) VALUES ($1, $2)\n         ON CONFLICT (user_id) DO UPDATE SET content_enc = $2, updated_at = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b7aee3ff3a960609665335218373e1991b3a2f9551adec9a3770727ef6a9f7fb"
+}

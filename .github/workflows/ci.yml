@@ -36,6 +36,13 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: ./scripts/init-env.sh
+      - name: Faux OpenAI pour l'essai de connexion
+        run: |
+          cat >> .env <<'ENV'
+          ENUNCLIC_CHATGPT_AUTH_URL=http://modele-fictif:8091
+          ENUNCLIC_CHATGPT_LOGIN_URL=http://127.0.0.1:8091
+          ENUNCLIC_CHATGPT_API_URL=http://modele-fictif:8091/v1
+          ENV
       - run: docker compose build
       - run: docker compose up -d
       - name: Parcours complet, de l'inscription aux offres retenues
@@ -63,12 +70,14 @@ jobs:
         working-directory: extension
         env:
           BROWSER: chrome
+          CHATGPT_ESSAI: "1"
       - name: Extension dans Firefox
         if: ${{ !cancelled() }}
         run: npm run e2e
         working-directory: extension
         env:
           BROWSER: firefox
+          CHATGPT_ESSAI: "1"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

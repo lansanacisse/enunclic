@@ -1001,6 +1001,7 @@ dependencies = [
  "axum",
  "enunclic-domain",
  "enunclic-infra",
+ "fake-mistral",
  "garde",
  "governor",
  "jsonwebtoken",
@@ -1047,6 +1048,7 @@ dependencies = [
  "garde",
  "getrandom 0.4.4",
  "hmac",
+ "jsonwebtoken",
  "lettre",
  "mail-parser",
  "pdf-extract",
@@ -1156,8 +1158,12 @@ name = "fake-mistral"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "base64 0.22.1",
+ "getrandom 0.4.4",
+ "jsonwebtoken",
  "serde",
  "serde_json",
+ "sha2 0.11.3",
  "tokio",
 ]
 

@@ -469,7 +469,7 @@ pub async fn generate(pool: &PgPool, keyring: &Keyring, llm: &Llm, id: Uuid) -> 
                     "answers": answers_schema,
                 })),
             };
-            let (draft, model) = match llm.ask::<Draft>(pool, user, &prompt).await {
+            let (draft, model) = match llm.ask::<Draft>(pool, &person.key, user, &prompt).await {
                 Ok(reply) => reply,
                 Err(InfraError::Llm(error)) if error.is_permanent() => {
                     // La première version, même imparfaite, vaut mieux que rien.
@@ -512,7 +512,7 @@ pub async fn generate(pool: &PgPool, keyring: &Keyring, llm: &Llm, id: Uuid) -> 
                 input,
                 schema: object(json!({ "answers": answers_schema })),
             };
-            match llm.ask::<Draft>(pool, user, &prompt).await {
+            match llm.ask::<Draft>(pool, &person.key, user, &prompt).await {
                 Ok(reply) => (draft, model) = (reply.0, Some(reply.1)),
                 // Sans le modèle, les questions sont simplement posées à l'utilisateur.
                 Err(InfraError::Llm(error)) if error.is_permanent() => {

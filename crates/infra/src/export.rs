@@ -13,6 +13,7 @@ use zeroize::Zeroizing;
 use crate::{
     Result,
     applications::{self, ApplicationDetail},
+    chatgpt,
     crypto::{Keyring, Slot, UserKey},
     cv,
     matching::{self, MatchSummary},
@@ -35,6 +36,8 @@ struct Archive {
     /// Réponses retenues pour les prochains formulaires.
     saved_answers: Vec<SavedAnswer>,
     alert_address: Option<String>,
+    /// Compte ChatGPT connecté. Ses jetons ne sont pas exportés : ils ouvriraient l'accès.
+    chatgpt_account: Option<String>,
     /// Offres affichées puis enregistrées, ou reçues par e-mail.
     private_offers: Vec<OfferSummary>,
     matches: Vec<MatchSummary>,
@@ -160,6 +163,7 @@ pub async fn build(pool: &PgPool, keyring: &Keyring, export: Uuid) -> Result<()>
         facts: store::facts::list(pool, &key, user).await?,
         criteria: store::criteria::get(pool, &key, user).await?.0,
         saved_answers: store::answers::list(pool, &key, user).await?,
+        chatgpt_account: chatgpt::account_email(pool, &key, user).await?,
         alert_address: store::inbound::alias(pool, &key, user)
             .await?
             .map(|a| a.address),

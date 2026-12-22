@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type Clues, classify, fit } from '../lib/fields';
-import { siteOf } from '../lib/sites';
+import { isSignInPage, siteOf } from '../lib/sites';
 
 const clues = (label: string, more: Partial<Clues> = {}): Clues => ({
   label, name: '', autocomplete: '', type: 'text', control: 'text', ...more,
@@ -63,4 +63,10 @@ it('reconnaît les sites à règles particulières et leurs sous-domaines', () =
   expect(siteOf('https://fr.linkedin.com/jobs')?.access).toBe('none');
   expect(siteOf('https://recrutement.apec.fr.exemple.com/')).toBeNull();
   expect(siteOf('pas une adresse')).toBeNull();
+});
+
+it('n’ouvre que la vraie page de connexion d’OpenAI', () => {
+  expect(isSignInPage('https://auth.openai.com/api/accounts/authorize?state=1')).toBe(true);
+  expect(isSignInPage('https://auth.openai.com.exemple.com/')).toBe(false);
+  expect(isSignInPage('http://auth.openai.com/')).toBe(false);
 });

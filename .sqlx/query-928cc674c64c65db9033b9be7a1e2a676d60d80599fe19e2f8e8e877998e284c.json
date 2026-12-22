@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM chatgpt_attempts\n             WHERE user_id = $1 OR created_at < now() - interval '10 minutes'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "928cc674c64c65db9033b9be7a1e2a676d60d80599fe19e2f8e8e877998e284c"
+}

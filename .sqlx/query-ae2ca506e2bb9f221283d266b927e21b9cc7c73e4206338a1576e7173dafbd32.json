@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT content_enc FROM chatgpt_accounts WHERE user_id = $1 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "content_enc",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "chatgpt_accounts",
+            "name": "content_enc"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ae2ca506e2bb9f221283d266b927e21b9cc7c73e4206338a1576e7173dafbd32"
+}

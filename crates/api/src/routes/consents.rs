@@ -78,5 +78,10 @@ pub async fn put_consent(
         current,
     )
     .await?;
+    if let (ConsentPurpose::OpenaiProcessing, false, Some(chatgpt)) =
+        (decision.purpose, decision.granted, &app.chatgpt)
+    {
+        chatgpt.disconnect(&app.pool, &user.key, user.id).await?;
+    }
     get_consents(State(app), user).await
 }

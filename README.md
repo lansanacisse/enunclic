@@ -104,6 +104,8 @@ utiliser en production avec un gestionnaire de secrets.
 | `ENUNCLIC_MISTRAL_API_URL` | worker | `https://api.eu.mistral.ai` par défaut, pour un traitement en Europe |
 | `ENUNCLIC_MISTRAL_FAST_MODEL` | worker | Lecture de CV et score, `mistral-small-latest` par défaut |
 | `ENUNCLIC_MISTRAL_WRITING_MODEL` | worker | Lettres, `mistral-medium-latest` par défaut |
+| `ENUNCLIC_CHATGPT_ENABLED` | API, worker | `false` par défaut, `true` dans `compose.yaml`. Réservé à une installation locale, sauf accord d'OpenAI |
+| `ENUNCLIC_CHATGPT_MODEL` | API | Modèle ChatGPT proposé au départ, sinon le premier de la liste du compte |
 | `ENUNCLIC_SELECTION_FROM_HOUR` | worker | 5 par défaut, heure de Paris |
 | `ENUNCLIC_SELECTION_EVERY_MINUTES` | worker | 30 par défaut |
 | `ENUNCLIC_CAPTURE_SITES` | API | Sites dont les pages peuvent être lues avec leur accord : `apec`, `wttj`, `hellowork`. Aucun par défaut, l'utilisateur colle alors l'annonce |
@@ -121,9 +123,20 @@ mode de télétravail ou son intitulé ne convient pas, ou si elle double une of
 information absente n'écarte jamais une offre : elle est notée « à vérifier ». Le code est dans
 `crates/domain/src/matching.rs`.
 
+## Utiliser son compte ChatGPT
+
+Un abonné ChatGPT Plus ou Pro peut connecter son compte dans les réglages. Il s'identifie sur le site
+d'OpenAI, qui remet à Enunclic une autorisation. Le mot de passe n'est jamais demandé ni reçu ici.
+Les jetons sont chiffrés avec la clé du compte et révoqués à la déconnexion.
+
+OpenAI ouvre cet usage aux projets open source et aux installations locales. Une version hébergée ou
+payante doit remplir son [formulaire](https://developers.openai.com/siwc/request-client-id) avant de
+l'activer. Si la session prend fin ou si le forfait est épuisé, Enunclic le dit et ne repasse pas à
+Mistral sans que l'utilisateur le demande.
+
 ## Ce que voit le modèle de langage
 
-Rien ne part sans l'accord `ai_processing`. Le prénom, le nom, l'employeur actuel, les e-mails, les
+Rien ne part sans l'accord `ai_processing`, ni chez OpenAI sans l'accord `openai_processing`. Le prénom, le nom, l'employeur actuel, les e-mails, les
 liens et les numéros de téléphone sont remplacés par des repères, puis rétablis dans la réponse. Cela
 suppose que le candidat a rempli son identité et son employeur avant d'importer son CV. Une adresse
 postale, un ancien employeur ou une école restent visibles du modèle.

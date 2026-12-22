@@ -1,4 +1,5 @@
 mod account;
+mod ai;
 mod answers;
 mod applications;
 mod auth;
@@ -79,6 +80,9 @@ pub fn private() -> OpenApiRouter<AppState> {
         .routes(routes!(answers::remove))
         .routes(routes!(criteria::get_criteria, criteria::put_criteria))
         .routes(routes!(consents::get_consents, consents::put_consent))
+        .routes(routes!(ai::get))
+        .routes(routes!(ai::connect))
+        .routes(routes!(ai::choose, ai::disconnect))
         .routes(routes!(cv::get_import))
         .routes(routes!(cv::get_file))
         .routes(routes!(selections::today))
@@ -108,6 +112,11 @@ pub fn uploads() -> OpenApiRouter<AppState> {
 /// Appelée par le service d'e-mail entrant, jamais par l'extension.
 pub fn hooks() -> Router<AppState> {
     Router::new().route("/hooks/inbound-email", post(inbound::receive))
+}
+
+/// Page sur laquelle OpenAI ramène l'utilisateur après sa connexion.
+pub fn returns() -> Router<AppState> {
+    Router::new().route("/auth/chatgpt/callback", get(ai::callback))
 }
 
 /// Hors de la documentation : réservé à l'hébergeur.

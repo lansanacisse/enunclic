@@ -8,6 +8,7 @@ export type Identity = Schemas['Identity'];
 export type Fact = Schemas['FactView'];
 export type FactContent = Schemas['FactContent'];
 export type Criteria = Schemas['Criteria'];
+export type Ai = Schemas['AiView'];
 export type Consent = Schemas['ConsentView'];
 export type Today = Schemas['TodaySelection'];
 export type SelectionItem = Schemas['SelectionItem'];
@@ -45,6 +46,10 @@ export const logout = () => ask<null>({ type: 'logout' });
 export const publicPost = (path: PublicPath, body: unknown) => ask<null>({ type: 'public', path, body });
 export const searchCommunes = (query: string) => ask<Commune[]>({ type: 'communes', query });
 
+export const getAi = () => api<Ai>('GET', '/ai');
+export const connectChatGpt = () => api<{ url: string }>('POST', '/ai/chatgpt/connect');
+export const chooseModel = (model: string) => api<Ai>('PUT', '/ai/chatgpt', { model });
+export const disconnectChatGpt = () => api<{ confirmed: boolean }>('DELETE', '/ai/chatgpt');
 export const getConsents = () => api<Consent[]>('GET', '/consents');
 export const setConsent = (consent: Consent, granted: boolean) =>
   api<Consent[]>('PUT', '/consents', {

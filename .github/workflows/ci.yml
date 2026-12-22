@@ -30,7 +30,7 @@ jobs:
       - name: La description OpenAPI est à jour
         run: cargo run -q -p jobless-api -- openapi | diff - openapi.json
 
-  docker:
+  complet:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -40,6 +40,33 @@ jobs:
       - run: docker compose up -d
       - name: Parcours complet, de l'inscription aux offres retenues
         run: ./scripts/smoke.sh
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - run: npm ci
+        working-directory: extension
+      - name: Les types suivent la description de l'API
+        run: npm run types && git diff --exit-code lib/schema.d.ts
+        working-directory: extension
+      - run: npm run check && npm test && npm run zip && npm run build && npm run lint:firefox
+        working-directory: extension
+      - name: Extension dans Chrome
+        run: npm run e2e
+        working-directory: extension
+        env:
+          BROWSER: chrome
+      - name: Extension dans Firefox
+        run: npm run e2e
+        working-directory: extension
+        env:
+          BROWSER: firefox
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures
+          path: extension/e2e/captures
       - name: Journaux
         if: failure()
         run: docker compose logs --no-color api worker migrate

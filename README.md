@@ -3,11 +3,12 @@
 Assistant de candidature pour les cadres en France : une extension Chrome et Firefox, un backend Rust.
 L'extension remplit, l'humain envoie.
 
-Ce dépôt contient les étapes 1 à 3 :
+Ce dépôt contient les étapes 1 à 4 :
 
 1. comptes, sessions, profil, critères, consentements, export et suppression ;
 2. import des offres, alertes e-mail et règles éliminatoires ;
-3. lecture du CV, score, sélection du jour, lettres et suivi des candidatures.
+3. lecture du CV, score, sélection du jour, lettres et suivi des candidatures ;
+4. extension Chrome et Firefox avec panneau latéral, voir [extension/README.md](extension/README.md).
 
 ## Lancer en local
 
@@ -80,6 +81,7 @@ Après avoir modifié une route : `cargo run -p jobless-api -- openapi > openapi
 | `crates/worker` | Tâches lentes et durées de conservation |
 | `crates/fake-france-travail` | Offres fictives, pour le développement et les tests |
 | `crates/fake-mistral` | Modèle fictif, avec des erreurs volontaires |
+| `extension` | Extension Chrome et Firefox |
 | `migrations` | Schéma PostgreSQL |
 
 ## Configuration
@@ -147,7 +149,7 @@ sont ignorés, car les résoudre obligerait à visiter le site.
 
 Prévu dans les étapes suivantes :
 
-- extension et panneau latéral (étape 4), adaptateurs de sites (étape 5) ;
+- adaptateurs de sites (étape 5) ;
 - rappel des relances : la date est enregistrée, aucun message n'est envoyé.
 
 À vérifier avec de vraies données, car tout n'a tourné que sur des exemples fictifs :

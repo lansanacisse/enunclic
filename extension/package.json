@@ -1,0 +1,28 @@
+{
+  "name": "jobless-extension",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "postinstall": "wxt prepare",
+    "types": "openapi-typescript ../openapi.json -o lib/schema.d.ts",
+    "dev": "wxt -b firefox",
+    "dev:chrome": "wxt -b chrome",
+    "build": "wxt build -b firefox && wxt build -b chrome",
+    "zip": "wxt zip -b firefox && wxt zip -b chrome",
+    "check": "tsc --noEmit",
+    "test": "vitest run",
+    "lint:firefox": "npx --yes web-ext@10 lint --source-dir .output/firefox-mv3",
+    "e2e": "node e2e/run.mjs"
+  },
+  "dependencies": {
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.13.0",
+    "selenium-webdriver": "^4.55.0",
+    "typescript": "5.9",
+    "vitest": "^5.1.2",
+    "wxt": "^0.21.5"
+  }
+}

@@ -1897,13 +1897,13 @@
       "ContractType": {
         "type": "string",
         "enum": [
-          "Cdi",
-          "Cdd",
-          "Interim",
-          "Freelance",
-          "Alternance",
-          "Stage",
-          "Autre"
+          "cdi",
+          "cdd",
+          "interim",
+          "freelance",
+          "alternance",
+          "stage",
+          "autre"
         ]
       },
       "Criteria": {
@@ -2966,9 +2966,9 @@
       "RemoteMode": {
         "type": "string",
         "enum": [
-          "SurSite",
-          "Hybride",
-          "Total"
+          "sur_site",
+          "hybride",
+          "total"
         ]
       },
       "ResetPassword": {

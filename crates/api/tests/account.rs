@@ -1,6 +1,6 @@
 //! Parcours complets, avec un vrai serveur HTTP et une vraie base PostgreSQL.
 
-#![allow(clippy::unwrap_used, clippy::panic)]
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::{net::SocketAddr, time::Duration};
 
@@ -842,6 +842,10 @@ async fn a_cv_upload_is_checked(pool: PgPool) {
 
     let (_, today) = server.get("/selections/today", t).await;
     assert_eq!(today["status"], "pending");
+    let date = today["date"]
+        .as_str()
+        .expect("une date AAAA-MM-JJ, comme l'annonce OpenAPI");
+    assert_eq!((date.len(), date.as_bytes()[4]), (10, b'-'));
     assert_eq!(today["missing"], json!(["confirmed_facts", "job_titles"]));
     let unknown = json!({ "offer_id": uuid::Uuid::now_v7() });
     let (status, body) = server
